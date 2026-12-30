@@ -22,7 +22,7 @@ export function DriversPage(): React.JSX.Element {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div
-          className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-white/[0.06] bg-[#12151a] p-1"
+          className="gm-glass-subtle inline-flex flex-wrap items-center gap-1 rounded-xl p-1"
           role="tablist"
           aria-label="Classes de dispositivos"
         >
@@ -38,7 +38,7 @@ export function DriversPage(): React.JSX.Element {
                 className={cn(
                   'rounded-lg px-3.5 py-1.5 text-xs font-medium transition-all',
                   active
-                    ? 'bg-[#2563eb] text-white shadow-sm'
+                    ? 'bg-[#2563eb] text-white shadow-[0_2px_10px_-2px_rgba(37,99,235,0.6),inset_0_1px_0_rgba(255,255,255,0.2)]'
                     : 'text-muted-foreground hover:text-foreground'
                 )}
               >
@@ -54,8 +54,9 @@ export function DriversPage(): React.JSX.Element {
         </Button>
       </div>
 
-      <SectionPanel noPadding>
-        <div className="grid grid-cols-12 border-b border-white/[0.05] px-6 py-3 text-[11px] font-medium text-muted-foreground">
+      {/* Tabela de inventário em superfície sólida para máxima legibilidade tabular */}
+      <SectionPanel surface="solid" noPadding>
+        <div className="grid grid-cols-12 border-b border-white/[0.06] bg-white/[0.02] px-6 py-3 text-[11px] font-medium text-muted-foreground">
           <div className="col-span-5">Dispositivo ({activeFilter.label})</div>
           <div className="col-span-3">Fornecedor</div>
           <div className="col-span-2">Versão</div>
@@ -63,7 +64,7 @@ export function DriversPage(): React.JSX.Element {
         </div>
 
         <div className="flex min-h-[300px] flex-col items-center justify-center px-6 py-14 text-center">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/[0.07] bg-[#1a1e26] text-cobalt-400">
+          <div className="gm-well-solid flex h-11 w-11 items-center justify-center rounded-2xl text-cobalt-400">
             <HardDriveDownload className="h-5 w-5" />
           </div>
           <p className="mt-3.5 text-sm font-medium text-white">
@@ -71,7 +72,7 @@ export function DriversPage(): React.JSX.Element {
           </p>
           <p className="mt-1 max-w-md text-xs leading-relaxed text-muted-foreground">
             O inventário real de dispositivos e versões instaladas para{' '}
-            <span className="text-foreground/90">{activeFilter.label}</span> será carregado quando o
+            <span className="text-foreground/95">{activeFilter.label}</span> será carregado quando o
             módulo de drivers for conectado ao Windows.
           </p>
         </div>

@@ -28,15 +28,15 @@ export function SettingsPage(): React.JSX.Element {
 
   return (
     <div className="space-y-5">
-      {/* Identidade enxuta do aplicativo */}
-      <SectionPanel>
+      {/* Card de identidade em vidro fosco */}
+      <SectionPanel surface="glass">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div className="flex items-center gap-4">
-            <GhostLogo size="lg" />
+            <GhostLogo size="lg" className="gm-well-solid" />
             <div>
               <div className="flex items-center gap-2.5">
                 <h2 className="text-base font-semibold text-white">GhostMode</h2>
-                <Badge variant="secondary" className="font-mono text-[10px]">
+                <Badge variant="secondary" className="gm-well-solid font-mono text-[10px]">
                   v{meta?.version ?? '0.1.0'}
                 </Badge>
                 {meta?.runtimeConnected && (
@@ -61,9 +61,9 @@ export function SettingsPage(): React.JSX.Element {
         </div>
       </SectionPanel>
 
-      {/* Preferências principais limpas */}
-      <SectionPanel title="Interface e comportamento" noPadding>
-        <div className="mt-2 divide-y divide-white/[0.05]">
+      {/* Preferências principais em superfície sólida para nitidez de leitura */}
+      <SectionPanel surface="solid" title="Interface e comportamento" noPadding>
+        <div className="mt-2 divide-y divide-white/[0.06]">
           <div className="flex items-center justify-between gap-6 px-6 py-4">
             <div>
               <p className="text-[13px] font-medium text-white">Animações discretas</p>
@@ -99,33 +99,33 @@ export function SettingsPage(): React.JSX.Element {
                 Intervalo automático padrão definido para leitura de sensores.
               </p>
             </div>
-            <span className="rounded-lg border border-white/[0.06] bg-[#101318] px-3 py-1 font-mono text-xs text-foreground/85">
+            <span className="gm-well-solid rounded-lg px-3 py-1 font-mono text-xs text-foreground/90">
               5 segundos
             </span>
           </div>
         </div>
       </SectionPanel>
 
-      {/* Informações técnicas recolhidas por padrão */}
+      {/* Diagnóstico técnico em gaveta translúcida expansível */}
       <ExpandableSection
         title="Diagnóstico de segurança e arquitetura"
         subtitle="Isolamento Electron IPC e contratos preparados para integração com o Windows"
       >
         <div className="space-y-5">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-xl border border-white/[0.05] bg-[#101318] p-3">
+            <div className="gm-well-solid rounded-xl p-3">
               <p className="text-[11px] text-muted-foreground">contextIsolation</p>
               <p className="mt-1 text-xs font-medium text-emerald-400">Ativo</p>
             </div>
-            <div className="rounded-xl border border-white/[0.05] bg-[#101318] p-3">
+            <div className="gm-well-solid rounded-xl p-3">
               <p className="text-[11px] text-muted-foreground">nodeIntegration</p>
               <p className="mt-1 text-xs font-medium text-emerald-400">Desabilitado</p>
             </div>
-            <div className="rounded-xl border border-white/[0.05] bg-[#101318] p-3">
+            <div className="gm-well-solid rounded-xl p-3">
               <p className="text-[11px] text-muted-foreground">Sandbox</p>
               <p className="mt-1 text-xs font-medium text-emerald-400">Ativo</p>
             </div>
-            <div className="rounded-xl border border-white/[0.05] bg-[#101318] p-3">
+            <div className="gm-well-solid rounded-xl p-3">
               <p className="text-[11px] text-muted-foreground">Latência IPC</p>
               <p className="mt-1 font-mono text-xs font-medium text-white">
                 {ipcLatencyMs !== null ? `${ipcLatencyMs}ms` : 'OK'}
@@ -133,7 +133,7 @@ export function SettingsPage(): React.JSX.Element {
             </div>
           </div>
 
-          <div className="divide-y divide-white/[0.05] rounded-xl border border-white/[0.05] bg-[#101318] px-4">
+          <div className="gm-well-solid divide-y divide-white/[0.05] rounded-xl px-4">
             {WINDOWS_INTEGRATION_BOUNDARIES.map((boundary) => (
               <div
                 key={boundary.boundaryName}

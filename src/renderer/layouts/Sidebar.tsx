@@ -36,13 +36,13 @@ export function Sidebar({
             className={cn(
               'group relative flex h-10 w-10 items-center justify-center rounded-xl transition-all duration-150',
               isActive
-                ? 'bg-[#2563eb] text-white shadow-[0_4px_14px_-2px_rgba(37,99,235,0.6)]'
-                : 'text-[#7c8594] hover:bg-white/[0.05] hover:text-foreground'
+                ? 'bg-[#2563eb] text-white shadow-[0_4px_16px_-2px_rgba(37,99,235,0.65),inset_0_1px_0_rgba(255,255,255,0.22)]'
+                : 'text-[#848e9f] hover:bg-white/[0.06] hover:text-foreground'
             )}
           >
             {isActive && (
               <span
-                className="absolute -left-[11px] top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-[#3b82f6]"
+                className="absolute -left-[11px] top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-[#3b82f6] shadow-[0_0_8px_rgba(59,130,246,0.75)]"
                 aria-hidden="true"
               />
             )}
@@ -61,8 +61,7 @@ export function Sidebar({
   }
 
   return (
-    <aside className="flex h-full w-[64px] shrink-0 flex-col items-center border-r border-white/[0.05] bg-[#0a0c0f] py-3.5">
-      {/* Símbolo principal do fantasma GhostMode no topo */}
+    <aside className="z-20 flex h-full w-[64px] shrink-0 flex-col items-center border-r border-white/[0.065] bg-[#07090d]/72 py-3.5 shadow-[6px_0_24px_-10px_rgba(0,0,0,0.7)] backdrop-blur-xl">
       <Tooltip delayDuration={120}>
         <TooltipTrigger asChild>
           <button
@@ -77,14 +76,13 @@ export function Sidebar({
         <TooltipContent side="right">GhostMode</TooltipContent>
       </Tooltip>
 
-      {/* Navegação compacta dos 7 módulos */}
       <nav
         className="flex flex-1 flex-col items-center gap-2"
         aria-label="Navegação de módulos"
       >
         {primaryModules.map(renderItem)}
 
-        <div className="my-1.5 h-[1px] w-5 bg-white/[0.06]" aria-hidden="true" />
+        <div className="my-1.5 h-[1px] w-5 bg-white/[0.07]" aria-hidden="true" />
 
         <div className="mt-auto pt-2">
           {settingsModule && renderItem(settingsModule)}

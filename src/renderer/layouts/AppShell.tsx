@@ -1,7 +1,6 @@
 import * as React from 'react'
 import { GHOST_MODULES, getModuleById } from '@/config/modules'
 import type { ModuleId } from '@/types/navigation'
-import { useGhostBridge } from '@/hooks/use-ghost-bridge'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { TitleBar } from './TitleBar'
@@ -19,7 +18,6 @@ export function AppShell({
   onSelectModule,
   children
 }: AppShellProps): React.JSX.Element {
-  const { meta } = useGhostBridge()
   const currentModule = getModuleById(activeModule)
 
   React.useEffect(() => {
@@ -38,14 +36,17 @@ export function AppShell({
 
   return (
     <TooltipProvider>
-      <div className="flex h-screen w-screen overflow-hidden bg-[#0d0f12] text-foreground">
+      <div className="gm-ambient-stage flex h-screen w-screen overflow-hidden text-foreground">
         <Sidebar activeModule={activeModule} onSelectModule={onSelectModule} />
 
-        <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-          <TitleBar meta={meta} />
+        <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
+          <TitleBar />
 
-          <ScrollArea className="flex-1">
-            <div key={activeModule} className="mx-auto w-full max-w-[1320px] pb-8 animate-fade-in">
+          <ScrollArea className="h-full w-full">
+            <div
+              key={activeModule}
+              className="mx-auto w-full max-w-[1320px] pt-8 pb-8 animate-fade-in"
+            >
               <ModuleHeader module={currentModule} />
               <main className="px-8">{children}</main>
             </div>

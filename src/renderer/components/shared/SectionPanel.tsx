@@ -8,7 +8,14 @@ interface SectionPanelProps extends React.HTMLAttributes<HTMLDivElement> {
   icon?: React.ReactNode
   action?: React.ReactNode
   noPadding?: boolean
+  surface?: 'glass' | 'solid' | 'subtle'
 }
+
+const SURFACE_CLASSES = {
+  glass: 'gm-glass',
+  solid: 'gm-surface-solid',
+  subtle: 'gm-glass-subtle'
+} as const
 
 export function SectionPanel({
   title,
@@ -16,13 +23,14 @@ export function SectionPanel({
   icon,
   action,
   noPadding = false,
+  surface = 'glass',
   className,
   children,
   ...props
 }: SectionPanelProps): React.JSX.Element {
   return (
     <section
-      className={cn('gm-panel rounded-2xl', className)}
+      className={cn(SURFACE_CLASSES[surface], 'rounded-2xl', className)}
       {...props}
     >
       {(title || subtitle || action) && (
@@ -31,7 +39,7 @@ export function SectionPanel({
             {title && (
               <div className="flex items-center gap-2">
                 {icon && <span className="text-muted-foreground">{icon}</span>}
-                <h3 className="text-[13px] font-medium text-foreground/90">
+                <h3 className="text-[13px] font-medium text-foreground/95">
                   {title}
                 </h3>
               </div>
@@ -68,12 +76,12 @@ export function ExpandableSection({
   const [open, setOpen] = React.useState(defaultOpen)
 
   return (
-    <div className="gm-panel overflow-hidden rounded-2xl">
+    <div className="gm-glass-subtle overflow-hidden rounded-2xl">
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
         aria-expanded={open}
-        className="flex w-full items-center justify-between gap-4 px-6 py-4 text-left transition-colors hover:bg-white/[0.02]"
+        className="flex w-full items-center justify-between gap-4 px-6 py-4 text-left transition-colors hover:bg-white/[0.03]"
       >
         <div>
           <span className="text-[13px] font-medium text-foreground/90">{title}</span>
@@ -89,7 +97,7 @@ export function ExpandableSection({
         />
       </button>
       {open && (
-        <div className="border-t border-white/[0.05] px-6 py-5 animate-fade-in">
+        <div className="border-t border-white/[0.06] bg-[#0a0d12]/55 px-6 py-5 animate-fade-in">
           {children}
         </div>
       )}

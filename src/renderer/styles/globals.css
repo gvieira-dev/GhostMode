@@ -5,34 +5,32 @@
 @layer base {
   :root,
   .dark {
-    /* Base em preto/grafite neutro, sem tons de roxo */
-    --background: 216 16% 6%;
-    --foreground: 214 20% 95%;
+    --background: 216 20% 4.5%;
+    --foreground: 214 24% 96%;
 
-    --card: 216 15% 9.5%;
-    --card-foreground: 214 20% 95%;
+    --card: 216 18% 9%;
+    --card-foreground: 214 24% 96%;
 
-    --popover: 216 16% 8.5%;
-    --popover-foreground: 214 20% 95%;
+    --popover: 216 20% 8%;
+    --popover-foreground: 214 24% 96%;
 
-    /* Azul cobalto elegante como cor primária de destaque */
     --primary: 217 91% 56%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 216 14% 13%;
-    --secondary-foreground: 214 16% 88%;
+    --secondary: 216 16% 13%;
+    --secondary-foreground: 214 18% 90%;
 
-    --muted: 216 14% 12%;
-    --muted-foreground: 215 12% 57%;
+    --muted: 216 16% 12%;
+    --muted-foreground: 215 14% 62%;
 
-    --accent: 216 14% 14.5%;
-    --accent-foreground: 214 20% 96%;
+    --accent: 216 16% 15%;
+    --accent-foreground: 214 22% 96%;
 
     --destructive: 0 72% 54%;
     --destructive-foreground: 0 0% 98%;
 
-    --border: 216 13% 14.5%;
-    --input: 216 13% 14.5%;
+    --border: 216 14% 15%;
+    --input: 216 14% 15%;
     --ring: 217 91% 56%;
 
     --radius: 0.75rem;
@@ -58,23 +56,98 @@
   -webkit-app-region: no-drag;
 }
 
-/* Superfície grafite fosca com acabamento comercial limpo */
-.gm-panel {
-  background: linear-gradient(180deg, #16191f 0%, #13161b 100%);
-  border: 1px solid rgba(255, 255, 255, 0.055);
-  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.03);
+/*
+ * Camada 0 — Background limpo com gradientes suaves e iluminação ambiente discreta
+ * (sem grades, linhas ou texturas geométricas).
+ */
+.gm-ambient-stage {
+  background-color: #080a0d;
+  background-image:
+    radial-gradient(ellipse 62% 48% at 20% 14%, rgba(37, 99, 235, 0.145), transparent 72%),
+    radial-gradient(ellipse 52% 42% at 84% 20%, rgba(59, 130, 246, 0.085), transparent 70%),
+    radial-gradient(ellipse 58% 44% at 46% 92%, rgba(16, 185, 129, 0.045), transparent 74%),
+    linear-gradient(180deg, #0b0e14 0%, #080a0d 55%, #07090c 100%);
+}
+
+/*
+ * Camada 1 — Superfície sólida fosca (ancoragem visual, máximo contraste para dados densos).
+ */
+.gm-surface-solid {
+  background: linear-gradient(180deg, #13171e 0%, #0f1218 100%);
+  border: 1px solid rgba(255, 255, 255, 0.065);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.04),
+    0 10px 26px -10px rgba(0, 0, 0, 0.65);
+}
+
+/*
+ * Camada 2 — Vidro fosco principal (translucidez equilibrada + backdrop blur profundo).
+ */
+.gm-panel,
+.gm-glass {
+  background: linear-gradient(
+    145deg,
+    rgba(22, 27, 36, 0.62) 0%,
+    rgba(14, 18, 24, 0.48) 100%
+  );
+  backdrop-filter: blur(18px) saturate(135%);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  border: 1px solid rgba(255, 255, 255, 0.085);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.09),
+    inset 1px 0 0 0 rgba(255, 255, 255, 0.03),
+    0 16px 36px -14px rgba(0, 0, 0, 0.6);
+}
+
+/*
+ * Camada 3 — Vidro translúcido leve (maior transparência para atalhos, barras flutuantes e cápsulas).
+ */
+.gm-glass-subtle {
+  background: rgba(19, 24, 32, 0.36);
+  backdrop-filter: blur(12px) saturate(125%);
+  -webkit-backdrop-filter: blur(12px) saturate(125%);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
 }
 
 .gm-panel-interactive {
-  background: linear-gradient(180deg, #16191f 0%, #13161b 100%);
-  border: 1px solid rgba(255, 255, 255, 0.055);
-  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.03);
-  transition: border-color 150ms ease, background-color 150ms ease, transform 150ms ease;
+  background: linear-gradient(
+    145deg,
+    rgba(24, 30, 40, 0.42) 0%,
+    rgba(16, 20, 27, 0.30) 100%
+  );
+  backdrop-filter: blur(14px) saturate(130%);
+  -webkit-backdrop-filter: blur(14px) saturate(130%);
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.07),
+    0 10px 24px -12px rgba(0, 0, 0, 0.5);
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    box-shadow 160ms ease,
+    transform 160ms ease;
 }
 
 .gm-panel-interactive:hover {
-  border-color: rgba(59, 130, 246, 0.28);
-  background: linear-gradient(180deg, #191d24 0%, #15181e 100%);
+  background: linear-gradient(
+    145deg,
+    rgba(32, 42, 58, 0.56) 0%,
+    rgba(19, 25, 35, 0.44) 100%
+  );
+  border-color: rgba(59, 130, 246, 0.34);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.12),
+    0 14px 28px -12px rgba(15, 23, 42, 0.75);
+}
+
+/*
+ * Nicho interno sólido/recessed dentro de painéis translúcidos para contraste e nitidez.
+ */
+.gm-well-solid {
+  background: #0b0e13;
+  border: 1px solid rgba(255, 255, 255, 0.055);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45);
 }
 
 /* Scrollbar neutra e discreta */
@@ -88,10 +161,10 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.10);
+  background: rgba(255, 255, 255, 0.11);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.20);
+  background: rgba(255, 255, 255, 0.22);
 }

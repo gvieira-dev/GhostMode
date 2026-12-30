@@ -18,7 +18,7 @@ export function createMainWindow(devRendererUrl?: string): BrowserWindow {
     show: false,
     frame: false,
     title: 'GhostMode',
-    backgroundColor: '#0d0f12',
+    backgroundColor: '#080a0d',
     autoHideMenuBar: true,
     ...(existsSync(iconPath) ? { icon: iconPath } : {}),
     webPreferences: createSecureWebPreferences(preloadPath)

@@ -34,10 +34,10 @@ export function DebloatPage(): React.JSX.Element {
 
   return (
     <div className="space-y-5">
-      {/* Barra única minimalista de filtro e pesquisa */}
+      {/* Barra de filtros em vidro translúcido leve + campo de busca sólido */}
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div
-          className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-white/[0.06] bg-[#12151a] p-1"
+          className="gm-glass-subtle inline-flex flex-wrap items-center gap-1 rounded-xl p-1"
           role="tablist"
           aria-label="Categorias de Debloat"
         >
@@ -53,7 +53,7 @@ export function DebloatPage(): React.JSX.Element {
                 className={cn(
                   'rounded-lg px-3.5 py-1.5 text-xs font-medium transition-all',
                   active
-                    ? 'bg-[#2563eb] text-white shadow-sm'
+                    ? 'bg-[#2563eb] text-white shadow-[0_2px_10px_-2px_rgba(37,99,235,0.6),inset_0_1px_0_rgba(255,255,255,0.2)]'
                     : 'text-muted-foreground hover:text-foreground'
                 )}
               >
@@ -69,14 +69,14 @@ export function DebloatPage(): React.JSX.Element {
             type="text"
             disabled
             placeholder="Buscar pacote..."
-            className="h-9 w-full rounded-xl border border-white/[0.06] bg-[#12151a] pl-9 pr-3 text-xs text-foreground placeholder:text-muted-foreground/70 disabled:cursor-not-allowed disabled:opacity-60"
+            className="gm-well-solid h-9 w-full rounded-xl pl-9 pr-3 text-xs text-foreground placeholder:text-muted-foreground/70 disabled:cursor-not-allowed disabled:opacity-65"
           />
         </div>
       </div>
 
-      {/* Superfície principal limpa de catálogo */}
-      <SectionPanel noPadding>
-        <div className="flex items-center justify-between border-b border-white/[0.05] px-6 py-4">
+      {/* Catálogo principal em vidro fosco com cabeçalho interno sólido */}
+      <SectionPanel surface="glass" noPadding>
+        <div className="flex items-center justify-between border-b border-white/[0.07] bg-[#0b0e13]/45 px-6 py-4">
           <div>
             <h3 className="text-[13px] font-medium text-white">
               Catálogo — {activeScope.label}
@@ -89,7 +89,7 @@ export function DebloatPage(): React.JSX.Element {
         </div>
 
         <div className="flex min-h-[280px] flex-col items-center justify-center px-6 py-14 text-center">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/[0.07] bg-[#1a1e26] text-cobalt-400">
+          <div className="gm-well-solid flex h-11 w-11 items-center justify-center rounded-2xl text-cobalt-400">
             <PackageSearch className="h-5 w-5" />
           </div>
           <p className="mt-3.5 text-sm font-medium text-white">
@@ -102,7 +102,7 @@ export function DebloatPage(): React.JSX.Element {
         </div>
       </SectionPanel>
 
-      {/* Informações secundárias recolhidas por padrão */}
+      {/* Seção expansível em vidro translúcido sutil */}
       <ExpandableSection
         title="Política de segurança e reversibilidade"
         subtitle="Critérios aplicados antes de qualquer remoção de pacote"

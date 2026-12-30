@@ -15,14 +15,14 @@ export function PerformancePage(): React.JSX.Element {
         </TabsList>
 
         <TabsContent value="startup">
-          <SectionPanel noPadding>
-            <div className="grid grid-cols-12 border-b border-white/[0.05] px-6 py-3 text-[11px] font-medium text-muted-foreground">
+          <SectionPanel surface="solid" noPadding>
+            <div className="grid grid-cols-12 border-b border-white/[0.06] bg-white/[0.02] px-6 py-3 text-[11px] font-medium text-muted-foreground">
               <div className="col-span-6">Aplicativo</div>
               <div className="col-span-3">Origem</div>
               <div className="col-span-3 text-right">Estado</div>
             </div>
             <div className="flex min-h-[280px] flex-col items-center justify-center px-6 py-14 text-center">
-              <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/[0.07] bg-[#1a1e26] text-cobalt-400">
+              <div className="gm-well-solid flex h-11 w-11 items-center justify-center rounded-2xl text-cobalt-400">
                 <Play className="h-5 w-5" />
               </div>
               <p className="mt-3.5 text-sm font-medium text-white">
@@ -37,14 +37,14 @@ export function PerformancePage(): React.JSX.Element {
         </TabsContent>
 
         <TabsContent value="processes">
-          <SectionPanel noPadding>
-            <div className="grid grid-cols-12 border-b border-white/[0.05] px-6 py-3 text-[11px] font-medium text-muted-foreground">
+          <SectionPanel surface="solid" noPadding>
+            <div className="grid grid-cols-12 border-b border-white/[0.06] bg-white/[0.02] px-6 py-3 text-[11px] font-medium text-muted-foreground">
               <div className="col-span-6">Processo</div>
               <div className="col-span-3">CPU</div>
               <div className="col-span-3 text-right">Memória</div>
             </div>
             <div className="flex min-h-[280px] flex-col items-center justify-center px-6 py-14 text-center">
-              <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/[0.07] bg-[#1a1e26] text-cobalt-400">
+              <div className="gm-well-solid flex h-11 w-11 items-center justify-center rounded-2xl text-cobalt-400">
                 <Activity className="h-5 w-5" />
               </div>
               <p className="mt-3.5 text-sm font-medium text-white">
@@ -59,19 +59,19 @@ export function PerformancePage(): React.JSX.Element {
         </TabsContent>
 
         <TabsContent value="storage">
-          <SectionPanel>
+          <SectionPanel surface="glass">
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-              <div className="rounded-xl border border-white/[0.05] bg-[#101318] p-4">
+              <div className="gm-well-solid rounded-xl p-4">
                 <HardDrive className="h-4 w-4 text-cobalt-400" />
                 <p className="mt-3 text-[13px] font-medium text-white">Arquivos Temporários</p>
                 <p className="mt-1 text-xs text-muted-foreground">Volume calculado: — MB</p>
               </div>
-              <div className="rounded-xl border border-white/[0.05] bg-[#101318] p-4">
+              <div className="gm-well-solid rounded-xl p-4">
                 <HardDrive className="h-4 w-4 text-cobalt-400" />
                 <p className="mt-3 text-[13px] font-medium text-white">Cache de Sistema</p>
                 <p className="mt-1 text-xs text-muted-foreground">Volume calculado: — MB</p>
               </div>
-              <div className="rounded-xl border border-white/[0.05] bg-[#101318] p-4">
+              <div className="gm-well-solid rounded-xl p-4">
                 <HardDrive className="h-4 w-4 text-cobalt-400" />
                 <p className="mt-3 text-[13px] font-medium text-white">Otimização de Unidades</p>
                 <p className="mt-1 text-xs text-muted-foreground">Status: Aguardando leitura</p>
@@ -81,9 +81,9 @@ export function PerformancePage(): React.JSX.Element {
         </TabsContent>
 
         <TabsContent value="system">
-          <SectionPanel>
+          <SectionPanel surface="glass">
             <div className="flex min-h-[220px] flex-col items-center justify-center px-6 py-10 text-center">
-              <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/[0.07] bg-[#1a1e26] text-cobalt-400">
+              <div className="gm-well-solid flex h-11 w-11 items-center justify-center rounded-2xl text-cobalt-400">
                 <Zap className="h-5 w-5" />
               </div>
               <p className="mt-3.5 text-sm font-medium text-white">
