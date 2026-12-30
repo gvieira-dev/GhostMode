@@ -1,7 +1,12 @@
 import os from 'node:os'
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import readline from 'node:readline'
-import type { DeviceSpecifications, TelemetrySnapshot } from '@shared/ipc'
+import type {
+  DeviceSpecifications,
+  StorageMediaKind,
+  StorageVolumeInfo,
+  TelemetrySnapshot
+} from '@shared/ipc'
 
 interface CpuTickTotals {
   idle: number
@@ -21,6 +26,23 @@ interface RawSpecsPayload {
   osBuild?: string
 }
 
+interface RawVolumePayload {
+  mount?: string
+  label?: string
+  fileSystem?: string
+  driveType?: number
+  totalBytes?: number
+  freeBytes?: number
+  model?: string
+  mediaTypeCode?: number
+  busTypeCode?: number
+  isUsb?: boolean
+  readBps?: number
+  writeBps?: number
+  totalBps?: number
+  idlePct?: number
+}
+
 interface RawSamplePayload {
   cpuUtility?: number | null
   cpuPerfPct?: number | null
@@ -35,14 +57,16 @@ interface RawSamplePayload {
   diskWriteBps?: number
   diskTotalBps?: number
   diskIdlePct?: number
+  volumes?: RawVolumePayload[]
   netName?: string | null
   netRxBytes?: number
   netTxBytes?: number
 }
 
 /**
- * Script PowerShell residente sem entrada externa: lê apenas comandos internos fixos
- * ("SPECS" ou "SAMPLE") via stdin e responde uma única linha JSON compacta por comando.
+ * Worker PowerShell residente com cache inteligente de topologia física de discos:
+ * recalcula o cruzamento partição <-> disco físico automaticamente sempre que o conjunto
+ * de letras de unidades montadas muda (ex.: conexão/remoção de pendrive ou HD externo USB).
  */
 const PS_WORKER_SCRIPT = `
 $OutputEncoding = [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
@@ -52,6 +76,111 @@ $hasLhm = $null -ne (Get-CimInstance -Namespace 'root' -ClassName '__NAMESPACE' 
 $hasOhm = $null -ne (Get-CimInstance -Namespace 'root' -ClassName '__NAMESPACE' -Filter "Name='OpenHardwareMonitor'" 2>$null)
 $initialTz = Get-CimInstance Win32_PerfFormattedData_Counters_ThermalZoneInformation 2>$null | Select-Object -First 1
 $hasThermalZone = $null -ne $initialTz
+
+$script:cachedMountsKey = ''
+$script:mountTopology = @{}
+
+function Update-VolumeTopology {
+  param([string[]]$currentMounts)
+  $key = ($currentMounts | Sort-Object) -join ','
+  if ($key -eq $script:cachedMountsKey -and $script:mountTopology.Count -gt 0) {
+    return
+  }
+
+  $physMap = @{}
+  Get-CimInstance -Namespace 'root/Microsoft/Windows/Storage' -ClassName MSFT_PhysicalDisk -Property DeviceId,FriendlyName,MediaType,BusType 2>$null | ForEach-Object {
+    $physMap[[string]$_.DeviceId] = @{
+      friendlyName = ([string]$_.FriendlyName).Trim()
+      mediaType = [int]$_.MediaType
+      busType = [int]$_.BusType
+    }
+  }
+
+  $diskDrives = @{}
+  Get-CimInstance Win32_DiskDrive -Property DeviceID,Index,Model,InterfaceType,PNPDeviceID 2>$null | ForEach-Object {
+    $idx = [string]$_.Index
+    $pInfo = $physMap[$idx]
+    $modelText = ([string]$_.Model).Trim()
+    if (-not $modelText -and $pInfo -and $pInfo.friendlyName) {
+      $modelText = $pInfo.friendlyName
+    }
+    $diskDrives[[string]$_.DeviceID] = @{
+      model = $modelText
+      interfaceType = ([string]$_.InterfaceType).Trim()
+      pnpId = ([string]$_.PNPDeviceID).Trim()
+      mediaTypeCode = if ($pInfo) { [int]$pInfo.mediaType } else { 0 }
+      busTypeCode = if ($pInfo) { [int]$pInfo.busType } else { 0 }
+    }
+  }
+
+  $partToDisk = @{}
+  Get-CimInstance Win32_DiskDriveToDiskPartition 2>$null | ForEach-Object {
+    $ant = [string]$_.Antecedent.DeviceID
+    $dep = [string]$_.Dependent.DeviceID
+    if ($ant -and $dep) { $partToDisk[$dep] = $ant }
+  }
+
+  $newTopo = @{}
+  Get-CimInstance Win32_LogicalDiskToPartition 2>$null | ForEach-Object {
+    $partId = [string]$_.Antecedent.DeviceID
+    $mountId = ([string]$_.Dependent.DeviceID).Trim().ToUpper()
+    if ($partId -and $mountId) {
+      $diskId = $partToDisk[$partId]
+      if ($diskId -and $diskDrives.ContainsKey($diskId)) {
+        $newTopo[$mountId] = $diskDrives[$diskId]
+      }
+    }
+  }
+
+  $script:mountTopology = $newTopo
+  $script:cachedMountsKey = $key
+}
+
+function Get-MountedVolumesSnapshot {
+  $logicalList = @(Get-CimInstance Win32_LogicalDisk -Filter "DriveType=2 OR DriveType=3" -Property DeviceID,VolumeName,FileSystem,DriveType,Size,FreeSpace 2>$null |
+    Where-Object { $_.Size -gt 0 })
+
+  $mounts = @($logicalList | ForEach-Object { ([string]$_.DeviceID).Trim().ToUpper() })
+  Update-VolumeTopology -currentMounts $mounts
+
+  $perfMap = @{}
+  Get-CimInstance Win32_PerfFormattedData_PerfDisk_LogicalDisk -Property Name,DiskBytesPerSec,DiskReadBytesPerSec,DiskWriteBytesPerSec,PercentIdleTime 2>$null |
+    Where-Object { $_.Name -match '^[A-Z]:$' } | ForEach-Object {
+      $perfMap[([string]$_.Name).Trim().ToUpper()] = $_
+    }
+
+  $result = @()
+  foreach ($ld in ($logicalList | Sort-Object -Property DeviceID)) {
+    $m = ([string]$ld.DeviceID).Trim().ToUpper()
+    $dInfo = $script:mountTopology[$m]
+    $perf = $perfMap[$m]
+
+    $dType = [int]$ld.DriveType
+    $isUsb = ($dType -eq 2) -or ($null -ne $dInfo -and (
+      $dInfo.interfaceType -eq 'USB' -or
+      $dInfo.busTypeCode -eq 7 -or
+      $dInfo.pnpId -match '^USB'
+    ))
+
+    $result += @{
+      mount = $m
+      label = ([string]$ld.VolumeName).Trim()
+      fileSystem = ([string]$ld.FileSystem).Trim()
+      driveType = $dType
+      totalBytes = [double]$ld.Size
+      freeBytes = [double]$ld.FreeSpace
+      model = if ($dInfo -and $dInfo.model) { [string]$dInfo.model } else { '' }
+      mediaTypeCode = if ($dInfo) { [int]$dInfo.mediaTypeCode } else { 0 }
+      busTypeCode = if ($dInfo) { [int]$dInfo.busTypeCode } else { 0 }
+      isUsb = [bool]$isUsb
+      readBps = if ($perf) { [double]$perf.DiskReadBytesPerSec } else { 0 }
+      writeBps = if ($perf) { [double]$perf.DiskWriteBytesPerSec } else { 0 }
+      totalBps = if ($perf) { [double]$perf.DiskBytesPerSec } else { 0 }
+      idlePct = if ($perf -and $null -ne $perf.PercentIdleTime) { [double]$perf.PercentIdleTime } else { 100 }
+    }
+  }
+  return ,$result
+}
 
 function Get-NvidiaMetrics {
   if (-not $hasNvidiaSmi) { return $null }
@@ -101,8 +230,14 @@ while ($null -ne ($cmd = [Console]::In.ReadLine())) {
   $trimmed = $cmd.Trim()
   if ($trimmed -eq 'EXIT') { break }
 
+  if ($trimmed -eq 'INVALIDATE_TOPO') {
+    $script:cachedMountsKey = ''
+    Write-Output '{"ok":true}'
+    continue
+  }
+
   if ($trimmed -eq 'SPECS') {
-    $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
+    $cpu = Get-CimInstance Win32_Processor -Property Name,NumberOfCores,NumberOfLogicalProcessors,MaxClockSpeed | Select-Object -First 1
     $nv = Get-NvidiaMetrics
     $gpuName = $null
     $gpuVramMb = $null
@@ -111,17 +246,17 @@ while ($null -ne ($cmd = [Console]::In.ReadLine())) {
       $gpuName = $nv.name
       $gpuVramMb = $nv.memTotal
     } else {
-      $vc = Get-CimInstance Win32_VideoController |
+      $vc = Get-CimInstance Win32_VideoController -Property Name,AdapterRAM |
         Where-Object { $_.Name -notmatch 'Remote|Basic|Virtual' } |
         Sort-Object -Property AdapterRAM -Descending | Select-Object -First 1
-      if (-not $vc) { $vc = Get-CimInstance Win32_VideoController | Select-Object -First 1 }
+      if (-not $vc) { $vc = Get-CimInstance Win32_VideoController -Property Name,AdapterRAM | Select-Object -First 1 }
       if ($vc) {
         $gpuName = $vc.Name
         if ($vc.AdapterRAM -gt 0) { $gpuVramMb = [math]::Round($vc.AdapterRAM / 1MB, 0) }
       }
     }
 
-    $ramList = @(Get-CimInstance Win32_PhysicalMemory | ForEach-Object {
+    $ramList = @(Get-CimInstance Win32_PhysicalMemory -Property Capacity,Speed,SMBIOSMemoryType | ForEach-Object {
       @{
         capacity = [double]$_.Capacity
         speed = [int]$_.Speed
@@ -129,14 +264,14 @@ while ($null -ne ($cmd = [Console]::In.ReadLine())) {
       }
     })
 
-    $diskList = @(Get-CimInstance Win32_DiskDrive | ForEach-Object {
+    $diskList = @(Get-CimInstance Win32_DiskDrive -Property Model,Size | ForEach-Object {
       @{
         model = [string]$_.Model
         size = [double]$_.Size
       }
     })
 
-    $osInfo = Get-CimInstance Win32_OperatingSystem | Select-Object -First 1
+    $osInfo = Get-CimInstance Win32_OperatingSystem -Property Caption,BuildNumber | Select-Object -First 1
 
     $payload = @{
       cpuName = if ($cpu) { ([string]$cpu.Name).Trim() } else { '' }
@@ -155,10 +290,10 @@ while ($null -ne ($cmd = [Console]::In.ReadLine())) {
   }
 
   if ($trimmed -eq 'SAMPLE') {
-    $cpuPerf = Get-CimInstance Win32_PerfFormattedData_Counters_ProcessorInformation -Filter "Name='_Total'" 2>$null | Select-Object -First 1
+    $cpuPerf = Get-CimInstance Win32_PerfFormattedData_Counters_ProcessorInformation -Filter "Name='_Total'" -Property PercentProcessorUtility,PercentProcessorTime,PercentProcessorPerformance,ProcessorFrequency 2>$null | Select-Object -First 1
     $cpuWin = $null
     if (-not $cpuPerf) {
-      $cpuWin = Get-CimInstance Win32_Processor | Select-Object -First 1
+      $cpuWin = Get-CimInstance Win32_Processor -Property CurrentClockSpeed | Select-Object -First 1
     }
 
     $nv = Get-NvidiaMetrics
@@ -173,21 +308,22 @@ while ($null -ne ($cmd = [Console]::In.ReadLine())) {
       $gpuMemTotal = $nv.memTotal
       $gpuTemp = $nv.temp
     } else {
-      $engines = @(Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine -Filter "Name LIKE '%engtype_3D%'" 2>$null)
+      $engines = @(Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine -Filter "Name LIKE '%engtype_3D%'" -Property UtilizationPercentage 2>$null)
       if ($engines.Count -gt 0) {
         $sum3d = ($engines | Measure-Object -Property UtilizationPercentage -Sum).Sum
         $gpuUsage = [math]::Min(100, [math]::Max(0, [double]$sum3d))
       }
-      $gpuMem = Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUAdapterMemory 2>$null |
+      $gpuMem = Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUAdapterMemory -Property DedicatedUsage 2>$null |
         Sort-Object -Property DedicatedUsage -Descending | Select-Object -First 1
       if ($gpuMem -and $gpuMem.DedicatedUsage -gt 0) {
         $gpuMemUsed = [math]::Round($gpuMem.DedicatedUsage / 1MB, 0)
       }
     }
 
-    $dPerf = Get-CimInstance Win32_PerfFormattedData_PerfDisk_PhysicalDisk -Filter "Name='_Total'" 2>$null | Select-Object -First 1
+    $dPerf = Get-CimInstance Win32_PerfFormattedData_PerfDisk_PhysicalDisk -Filter "Name='_Total'" -Property DiskReadBytesPerSec,DiskWriteBytesPerSec,DiskBytesPerSec,PercentIdleTime 2>$null | Select-Object -First 1
+    $volumesSnap = Get-MountedVolumesSnapshot
 
-    $netAdapters = @(Get-CimInstance Win32_PerfRawData_Tcpip_NetworkInterface 2>$null |
+    $netAdapters = @(Get-CimInstance Win32_PerfRawData_Tcpip_NetworkInterface -Property Name,CurrentBandwidth,BytesReceivedPersec,BytesSentPersec 2>$null |
       Where-Object { $_.Name -notmatch 'Loopback|isatap|Teredo' })
     $primaryNetName = $null
     $rxSum = [double]0
@@ -214,11 +350,12 @@ while ($null -ne ($cmd = [Console]::In.ReadLine())) {
       diskWriteBps = if ($dPerf) { [double]$dPerf.DiskWriteBytesPerSec } else { 0 }
       diskTotalBps = if ($dPerf) { [double]$dPerf.DiskBytesPerSec } else { 0 }
       diskIdlePct = if ($dPerf -and $null -ne $dPerf.PercentIdleTime) { [double]$dPerf.PercentIdleTime } else { 100 }
+      volumes = $volumesSnap
       netName = $primaryNetName
       netRxBytes = $rxSum
       netTxBytes = $txSum
     }
-    Write-Output ($sample | ConvertTo-Json -Compress -Depth 3)
+    Write-Output ($sample | ConvertTo-Json -Compress -Depth 4)
   }
 }
 `
@@ -264,6 +401,62 @@ function formatDiskCapacity(bytes: number): string {
   return `${Math.round(gb)} GB`
 }
 
+function resolveMediaKind(raw: RawVolumePayload): StorageMediaKind {
+  if (raw.isUsb) return 'USB'
+  if (raw.busTypeCode === 17) return 'NVMe'
+  if (raw.mediaTypeCode === 4) return 'SSD'
+  if (raw.mediaTypeCode === 3) return 'HDD'
+  return 'Disco'
+}
+
+function mapRawVolume(raw: RawVolumePayload): StorageVolumeInfo | null {
+  const mount = (raw.mount ?? '').trim().toUpperCase()
+  if (!/^[A-Z]:$/.test(mount)) return null
+
+  const totalBytes = Math.max(0, raw.totalBytes ?? 0)
+  if (totalBytes <= 0) return null
+
+  const freeBytes = clamp(raw.freeBytes ?? 0, 0, totalBytes)
+  const usedBytes = Math.max(0, totalBytes - freeBytes)
+
+  const totalGb = roundTo(totalBytes / 1024 ** 3, 1)
+  const freeGb = roundTo(freeBytes / 1024 ** 3, 1)
+  const usedGb = roundTo(usedBytes / 1024 ** 3, 1)
+  const usedPercent = clamp(Math.round((usedBytes / totalBytes) * 100), 0, 100)
+
+  const isUsb = Boolean(raw.isUsb)
+  const mediaKind = resolveMediaKind(raw)
+  const rawLabel = (raw.label ?? '').trim()
+  const label = rawLabel || (isUsb ? 'Unidade USB' : 'Disco Local')
+  const model = (raw.model ?? '').replace(/\s+/g, ' ').trim() || (isUsb ? 'Armazenamento Removível USB' : 'Unidade de Armazenamento')
+  const fileSystem = (raw.fileSystem ?? '').trim() || 'Volume'
+
+  const readMBps = roundTo(Math.max(0, raw.readBps ?? 0) / (1024 * 1024), 2)
+  const writeMBps = roundTo(Math.max(0, raw.writeBps ?? 0) / (1024 * 1024), 2)
+  const totalMBps = roundTo(
+    Math.max(readMBps + writeMBps, Math.max(0, raw.totalBps ?? 0) / (1024 * 1024)),
+    2
+  )
+  const activePercent = clamp(Math.round(100 - (raw.idlePct ?? 100)), 0, 100)
+
+  return {
+    mount,
+    label,
+    model,
+    fileSystem,
+    mediaKind,
+    isUsb,
+    totalGb,
+    usedGb,
+    freeGb,
+    usedPercent,
+    readMBps,
+    writeMBps,
+    totalMBps,
+    activePercent
+  }
+}
+
 function computeHealthScore(params: {
   cpuUsage: number
   ramUsage: number
@@ -293,6 +486,7 @@ export class HardwareTelemetryProvider {
   private requestQueue: Promise<unknown> = Promise.resolve()
 
   private cachedSpecs: DeviceSpecifications | null = null
+  private activeMounts = new Set<string>()
   private baseCpuMhzFallback: number = os.cpus()[0]?.speed ?? 0
   private prevCpuTicks: CpuTickTotals = readNodeCpuTotals()
   private prevNetSample: { rxBytes: number; txBytes: number; timestampMs: number } | null = null
@@ -342,7 +536,7 @@ export class HardwareTelemetryProvider {
     return child
   }
 
-  private enqueueCommand<T>(command: 'SPECS' | 'SAMPLE'): Promise<T> {
+  private enqueueCommand<T>(command: 'SPECS' | 'SAMPLE' | 'INVALIDATE_TOPO'): Promise<T> {
     const run = async (): Promise<T> => {
       if (this.disposed) {
         throw new Error('HardwareTelemetryProvider já foi encerrado.')
@@ -379,6 +573,18 @@ export class HardwareTelemetryProvider {
       () => undefined
     )
     return nextPromise
+  }
+
+  async invalidateStorageTopology(): Promise<void> {
+    try {
+      await this.enqueueCommand<{ ok: boolean }>('INVALIDATE_TOPO')
+    } catch {
+      // Ignorar falha transitória
+    }
+  }
+
+  isKnownMountedVolume(mount: string): boolean {
+    return this.activeMounts.has(mount.trim().toUpperCase())
   }
 
   async getDeviceSpecifications(): Promise<DeviceSpecifications> {
@@ -461,7 +667,6 @@ export class HardwareTelemetryProvider {
   async collectSnapshot(): Promise<TelemetrySnapshot> {
     const now = Date.now()
 
-    // Delta de ticks de CPU via node:os como fallback instantâneo e preciso
     const currTicks = readNodeCpuTotals()
     const idleDelta = currTicks.idle - this.prevCpuTicks.idle
     const totalDelta = currTicks.total - this.prevCpuTicks.total
@@ -469,7 +674,6 @@ export class HardwareTelemetryProvider {
     const nodeCpuPercent =
       totalDelta > 0 ? clamp(Math.round((1 - idleDelta / totalDelta) * 100), 0, 100) : 0
 
-    // Memória física exata via node:os
     const totalMemBytes = os.totalmem()
     const freeMemBytes = os.freemem()
     const usedMemBytes = Math.max(0, totalMemBytes - freeMemBytes)
@@ -527,6 +731,30 @@ export class HardwareTelemetryProvider {
     )
     const diskActivePercent = clamp(Math.round(100 - (raw.diskIdlePct ?? 100)), 0, 100)
 
+    const volumes: StorageVolumeInfo[] = []
+    const nextMounts = new Set<string>()
+    for (const item of raw.volumes ?? []) {
+      const parsed = mapRawVolume(item)
+      if (parsed) {
+        volumes.push(parsed)
+        nextMounts.add(parsed.mount)
+      }
+    }
+    this.activeMounts = nextMounts
+
+    // Atualiza também o resumo estático caso o número total de discos mude (ex.: USB plugado)
+    if (this.cachedSpecs && volumes.length > 0) {
+      const sumGb = volumes.reduce((acc, v) => acc + v.totalGb, 0)
+      const capStr = sumGb >= 950 ? `${roundTo(sumGb / 1024, 2)} TB` : `${Math.round(sumGb)} GB`
+      const usbCount = volumes.filter((v) => v.isUsb).length
+      const unitLabel = volumes.length === 1 ? '1 unidade' : `${volumes.length} unidades`
+      const usbSuffix = usbCount > 0 ? ` • ${usbCount} USB` : ''
+      this.cachedSpecs = {
+        ...this.cachedSpecs,
+        storageSummary: `${capStr} (${unitLabel}${usbSuffix})`
+      }
+    }
+
     let downloadMbps = 0
     let uploadMbps = 0
     let downloadKBps = 0
@@ -535,7 +763,11 @@ export class HardwareTelemetryProvider {
     const rxBytes = raw.netRxBytes ?? 0
     const txBytes = raw.netTxBytes ?? 0
 
-    if (this.prevNetSample && rxBytes >= this.prevNetSample.rxBytes && txBytes >= this.prevNetSample.txBytes) {
+    if (
+      this.prevNetSample &&
+      rxBytes >= this.prevNetSample.rxBytes &&
+      txBytes >= this.prevNetSample.txBytes
+    ) {
       const dtSeconds = Math.max(0.5, (now - this.prevNetSample.timestampMs) / 1000)
       const rxPerSec = (rxBytes - this.prevNetSample.rxBytes) / dtSeconds
       const txPerSec = (txBytes - this.prevNetSample.txBytes) / dtSeconds
@@ -585,6 +817,7 @@ export class HardwareTelemetryProvider {
         totalMBps,
         activePercent: diskActivePercent
       },
+      volumes,
       network: {
         interfaceName: raw.netName ?? null,
         downloadMbps,

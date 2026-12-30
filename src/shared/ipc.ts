@@ -6,7 +6,8 @@ export const IPC_INVOKE_CHANNELS = Object.freeze({
   WINDOW_CLOSE: 'ghostmode:window:close',
   WINDOW_IS_MAXIMIZED: 'ghostmode:window:is-maximized',
   TELEMETRY_GET_SPECS: 'ghostmode:telemetry:get-specs',
-  TELEMETRY_GET_SNAPSHOT: 'ghostmode:telemetry:get-snapshot'
+  TELEMETRY_GET_SNAPSHOT: 'ghostmode:telemetry:get-snapshot',
+  STORAGE_OPEN_VOLUME: 'ghostmode:storage:open-volume'
 } as const)
 
 export const IPC_EVENT_CHANNELS = Object.freeze({
@@ -38,6 +39,30 @@ export interface GhostAppMeta {
 export interface IpcPingResponse {
   readonly ok: boolean
   readonly timestamp: number
+}
+
+export type StorageMediaKind = 'NVMe' | 'SSD' | 'HDD' | 'USB' | 'Disco'
+
+export interface StorageVolumeInfo {
+  readonly mount: string
+  readonly label: string
+  readonly model: string
+  readonly fileSystem: string
+  readonly mediaKind: StorageMediaKind
+  readonly isUsb: boolean
+  readonly totalGb: number
+  readonly usedGb: number
+  readonly freeGb: number
+  readonly usedPercent: number
+  readonly readMBps: number
+  readonly writeMBps: number
+  readonly totalMBps: number
+  readonly activePercent: number
+}
+
+export interface OpenVolumeResult {
+  readonly ok: boolean
+  readonly error?: string
 }
 
 export interface DeviceSpecifications {
@@ -78,6 +103,7 @@ export interface TelemetrySnapshot {
     readonly totalMBps: number
     readonly activePercent: number
   }
+  readonly volumes: readonly StorageVolumeInfo[]
   readonly network: {
     readonly interfaceName: string | null
     readonly downloadMbps: number
@@ -103,5 +129,8 @@ export interface GhostModeBridge {
     getSpecs: () => Promise<DeviceSpecifications>
     getSnapshot: () => Promise<TelemetrySnapshot>
     onSnapshot: (callback: (snapshot: TelemetrySnapshot) => void) => () => void
+  }
+  readonly storage: {
+    openVolume: (mount: string) => Promise<OpenVolumeResult>
   }
 }

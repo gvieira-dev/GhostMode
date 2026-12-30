@@ -2,6 +2,7 @@ import * as React from 'react'
 import {
   Activity,
   Cpu,
+  FolderOpen,
   Gauge,
   HardDrive,
   HardDriveDownload,
@@ -11,11 +12,15 @@ import {
   MonitorCog,
   PackageMinus,
   PcCase,
+  Usb,
   Wifi
 } from 'lucide-react'
+import type { StorageVolumeInfo } from '@shared/ipc'
 import type { ModuleId } from '@/types/navigation'
 import { useSystemTelemetry } from '@/hooks/use-system-telemetry'
 import { useAnimatedNumber } from '@/hooks/use-animated-number'
+import { ipcClient } from '@/services/ipc-client'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   Tooltip,
@@ -95,6 +100,126 @@ function formatNetworkThroughput(mbps: number, kbps: number): string {
   return `${kbps} KB/s`
 }
 
+function formatVolumeCapacity(gb: number): string {
+  if (gb >= 1000) {
+    return `${(gb / 1024).toFixed(2)} TB`
+  }
+  return `${gb.toFixed(1)} GB`
+}
+
+interface StorageVolumeCardProps {
+  volume: StorageVolumeInfo
+  onOpenExplorer: (mount: string) => void
+}
+
+function StorageVolumeCard({
+  volume,
+  onOpenExplorer
+}: StorageVolumeCardProps): React.JSX.Element {
+  const isHighUsage = volume.usedPercent >= 88
+  const Icon = volume.isUsb ? Usb : HardDrive
+
+  return (
+    <Tooltip delayDuration={240}>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          onClick={() => onOpenExplorer(volume.mount)}
+          aria-label={`Abrir ${volume.label} (${volume.mount}) no Explorador de Arquivos`}
+          className={cn(
+            'gm-panel-interactive group flex w-full flex-col justify-between rounded-2xl p-5 text-left animate-fade-in',
+            volume.isUsb && 'border-emerald-500/25 hover:border-emerald-400/45'
+          )}
+        >
+          {/* Topo: Ícone, Nome/Letra, Modelo Físico e Badge de Mídia/USB */}
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3.5">
+              <div
+                className={cn(
+                  'gm-well-solid flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-colors',
+                  volume.isUsb
+                    ? 'text-emerald-400 group-hover:text-emerald-300'
+                    : 'text-cobalt-400 group-hover:text-cobalt-300'
+                )}
+              >
+                <Icon className="h-4.5 w-4.5" />
+              </div>
+
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="truncate text-[13px] font-semibold text-white">
+                    {volume.label} ({volume.mount})
+                  </span>
+                </div>
+                <p className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">
+                  {volume.model}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-2">
+              <Badge
+                variant={volume.isUsb ? 'emerald' : 'secondary'}
+                className={cn(!volume.isUsb && 'gm-well-solid', 'font-mono text-[10px]')}
+              >
+                {volume.isUsb ? 'USB' : volume.mediaKind}
+              </Badge>
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground/70 transition-all group-hover:bg-white/[0.06] group-hover:text-white">
+                <FolderOpen className="h-3.5 w-3.5" />
+              </span>
+            </div>
+          </div>
+
+          {/* Barra de ocupação do disco */}
+          <div className="my-4 space-y-2">
+            <div className="gm-well-solid h-2 w-full overflow-hidden rounded-full">
+              <div
+                style={{ width: `${volume.usedPercent}%` }}
+                className={cn(
+                  'h-full rounded-full transition-all duration-700 ease-out',
+                  isHighUsage
+                    ? 'bg-gradient-to-r from-amber-500 to-amber-400'
+                    : volume.isUsb
+                      ? 'bg-gradient-to-r from-emerald-500 to-emerald-400'
+                      : 'bg-gradient-to-r from-cobalt-600 to-cobalt-400'
+                )}
+              />
+            </div>
+
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="text-muted-foreground">
+                <span className="font-mono font-medium text-foreground/90">
+                  {formatVolumeCapacity(volume.usedGb)}
+                </span>{' '}
+                de {formatVolumeCapacity(volume.totalGb)} ({volume.usedPercent}%)
+              </span>
+
+              <span className="font-mono text-foreground/85">
+                {formatVolumeCapacity(volume.freeGb)} livres
+              </span>
+            </div>
+          </div>
+
+          {/* Rodapé técnico da unidade */}
+          <div className="flex items-center justify-between border-t border-white/[0.06] pt-2.5 text-[11px] text-muted-foreground">
+            <span>
+              Sistema de arquivos: <span className="font-mono text-foreground/80">{volume.fileSystem}</span>
+            </span>
+            <span className="font-mono">
+              {volume.totalMBps >= 0.1
+                ? `${volume.totalMBps.toFixed(1)} MB/s`
+                : `Ativo: ${volume.activePercent}%`}
+            </span>
+          </div>
+        </button>
+      </TooltipTrigger>
+      <TooltipContent side="top">
+        Clique para abrir {volume.mount}\ no Explorador de Arquivos
+      </TooltipContent>
+    </Tooltip>
+  )
+}
+
 export function DashboardPage({ onNavigate }: DashboardPageProps): React.JSX.Element {
   const {
     specs,
@@ -109,7 +234,15 @@ export function DashboardPage({ onNavigate }: DashboardPageProps): React.JSX.Ele
   const animatedCpu = useAnimatedNumber(latest?.cpu.usagePercent ?? null)
   const animatedMem = useAnimatedNumber(latest?.memory.usagePercent ?? null)
   const animatedGpu = useAnimatedNumber(latest?.gpu.usagePercent ?? null)
-  const animatedDiskMBps = useAnimatedNumber(latest?.disk.totalMBps ?? null)
+
+  const useMbpsUnit = (latest?.network.downloadMbps ?? 0) >= 1
+  const animatedNetPrimary = useAnimatedNumber(
+    latest
+      ? useMbpsUnit
+        ? latest.network.downloadMbps
+        : latest.network.downloadKBps
+      : null
+  )
 
   const displayScore = animatedScore !== null ? Math.round(animatedScore) : null
   const healthMeta = displayScore !== null ? describeHealthState(displayScore) : null
@@ -124,6 +257,13 @@ export function DashboardPage({ onNavigate }: DashboardPageProps): React.JSX.Ele
       })
     : null
 
+  const volumes = latest?.volumes ?? []
+  const usbVolumeCount = volumes.filter((v) => v.isUsb).length
+
+  const handleOpenVolume = React.useCallback((mount: string) => {
+    void ipcClient.openStorageVolume(mount)
+  }, [])
+
   const specRows = [
     { id: 'cpu', label: 'Processador', value: specs?.cpuModel, icon: Cpu },
     { id: 'gpu', label: 'Placa de Vídeo', value: specs?.gpuModel, icon: MonitorCog },
@@ -131,6 +271,13 @@ export function DashboardPage({ onNavigate }: DashboardPageProps): React.JSX.Ele
     { id: 'storage', label: 'Armazenamento', value: specs?.storageSummary, icon: HardDrive },
     { id: 'os', label: 'Sistema', value: specs?.osSummary, icon: Monitor }
   ]
+
+  const storageGridClass =
+    volumes.length <= 1
+      ? 'grid-cols-1'
+      : volumes.length === 2
+        ? 'grid-cols-1 md:grid-cols-2'
+        : 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3'
 
   return (
     <div className="space-y-7">
@@ -332,7 +479,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps): React.JSX.Ele
         </div>
       </div>
 
-      {/* Linha Inferior: Indicadores Ao Vivo com Gráficos Recharts Reais */}
+      {/* Linha Ao Vivo: 4 Cards Independentes (CPU, Memória, GPU e Rede) */}
       <div className="space-y-2.5">
         <div className="flex items-center justify-between">
           <h2 className="text-[11px] font-semibold tracking-[0.12em] text-[#7a8599] uppercase">
@@ -512,25 +659,25 @@ export function DashboardPage({ onNavigate }: DashboardPageProps): React.JSX.Ele
             </div>
           </div>
 
-          {/* DISCO & REDE */}
+          {/* REDE (Card Exclusivo) */}
           <div className="gm-surface-solid flex flex-col justify-between rounded-2xl p-4">
             <div className="flex items-start justify-between">
               <div className="flex items-center gap-2">
                 <span className="flex h-6 w-6 items-center justify-center rounded-md bg-cobalt-500/15 text-cobalt-400">
-                  <HardDrive className="h-3.5 w-3.5" />
+                  <Wifi className="h-3.5 w-3.5" />
                 </span>
                 <span className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
-                  Disco & Rede
+                  Rede
                 </span>
               </div>
 
-              {isLoadingTelemetry || animatedDiskMBps === null ? (
+              {isLoadingTelemetry || animatedNetPrimary === null ? (
                 <div className="gm-shimmer h-6 w-16 rounded-md" />
               ) : (
                 <span className="font-mono text-xl font-semibold tracking-tight text-white">
-                  {animatedDiskMBps.toFixed(1)}
+                  {useMbpsUnit ? animatedNetPrimary.toFixed(1) : Math.round(animatedNetPrimary)}
                   <span className="ml-1 font-sans text-xs font-normal text-muted-foreground">
-                    MB/s
+                    {useMbpsUnit ? 'Mbps' : 'KB/s'}
                   </span>
                 </span>
               )}
@@ -538,8 +685,8 @@ export function DashboardPage({ onNavigate }: DashboardPageProps): React.JSX.Ele
 
             <div className="my-2">
               <TelemetryChartCanvas
-                id="io"
-                data={history.io}
+                id="network"
+                data={history.network}
                 isLoading={isLoadingTelemetry}
                 tone="blue"
                 domainMax="auto"
@@ -547,27 +694,66 @@ export function DashboardPage({ onNavigate }: DashboardPageProps): React.JSX.Ele
               />
             </div>
 
-            <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-              <span>Disco ativo: {latest ? `${latest.disk.activePercent}%` : '—'}</span>
+            <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+              <span className="shrink-0">
+                ↑{' '}
+                {latest
+                  ? formatNetworkThroughput(latest.network.uploadMbps, latest.network.uploadKBps)
+                  : '—'}
+              </span>
               <Tooltip delayDuration={180}>
                 <TooltipTrigger asChild>
-                  <span className="inline-flex cursor-default items-center gap-1">
-                    <Wifi className="h-3 w-3 text-cobalt-400" />
-                    {latest
-                      ? `↓ ${formatNetworkThroughput(latest.network.downloadMbps, latest.network.downloadKBps)}`
-                      : '—'}
+                  <span className="max-w-[130px] truncate text-right">
+                    {latest?.network.interfaceName || 'Adaptador'}
                   </span>
                 </TooltipTrigger>
-                {latest && (
-                  <TooltipContent side="top">
-                    Download: {formatNetworkThroughput(latest.network.downloadMbps, latest.network.downloadKBps)} • Upload:{' '}
-                    {formatNetworkThroughput(latest.network.uploadMbps, latest.network.uploadKBps)}
-                  </TooltipContent>
+                {latest?.network.interfaceName && (
+                  <TooltipContent side="top">{latest.network.interfaceName}</TooltipContent>
                 )}
               </Tooltip>
             </div>
           </div>
         </div>
+      </div>
+
+      {/* Seção Dinâmica: Unidades de Armazenamento (1 card por disco interno ou USB) */}
+      <div className="space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-[11px] font-semibold tracking-[0.12em] text-[#7a8599] uppercase">
+            Unidades de Armazenamento
+          </h2>
+
+          {!isLoadingTelemetry && volumes.length > 0 && (
+            <span className="text-[11px] text-muted-foreground">
+              {volumes.length === 1 ? '1 unidade detectada' : `${volumes.length} unidades detectadas`}
+              {usbVolumeCount > 0
+                ? ` • ${usbVolumeCount} USB ${usbVolumeCount === 1 ? 'conectado' : 'conectados'}`
+                : ''}{' '}
+              • Clique para abrir no Explorador
+            </span>
+          )}
+        </div>
+
+        {isLoadingTelemetry ? (
+          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
+            <div className="gm-glass h-36 rounded-2xl p-5">
+              <div className="gm-shimmer h-full w-full rounded-xl" />
+            </div>
+            <div className="gm-glass h-36 rounded-2xl p-5">
+              <div className="gm-shimmer h-full w-full rounded-xl" />
+            </div>
+          </div>
+        ) : (
+          <div className={cn('grid gap-3.5', storageGridClass)}>
+            {volumes.map((vol) => (
+              <StorageVolumeCard
+                key={vol.mount}
+                volume={vol}
+                onOpenExplorer={handleOpenVolume}
+              />
+            ))}
+          </div>
+        )}
       </div>
     </div>
   )

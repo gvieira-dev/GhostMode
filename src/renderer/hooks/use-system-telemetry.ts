@@ -14,7 +14,7 @@ export interface TelemetryHistorySeries {
   readonly cpu: readonly ChartSeriesPoint[]
   readonly memory: readonly ChartSeriesPoint[]
   readonly gpu: readonly ChartSeriesPoint[]
-  readonly io: readonly ChartSeriesPoint[]
+  readonly network: readonly ChartSeriesPoint[]
 }
 
 interface TelemetryStoreState {
@@ -26,12 +26,12 @@ interface TelemetryStoreState {
   isSyncingPulse: boolean
 }
 
-function createSeededSeries(initialValue: number, unit: string): ChartSeriesPoint[] {
+function createSeededSeries(initialValue: number, formattedLabel: string): ChartSeriesPoint[] {
   const safe = Math.max(0, initialValue)
   return Array.from({ length: HISTORY_WINDOW_SIZE }, (_, idx) => ({
     slot: idx,
     value: safe,
-    label: `${safe}${unit}`
+    label: formattedLabel
   }))
 }
 
@@ -42,11 +42,7 @@ function pushSeriesPoint(
 ): ChartSeriesPoint[] {
   const safe = Math.max(0, nextValue)
   if (prev.length === 0) {
-    return Array.from({ length: HISTORY_WINDOW_SIZE }, (_, idx) => ({
-      slot: idx,
-      value: safe,
-      label: formattedLabel
-    }))
+    return createSeededSeries(safe, formattedLabel)
   }
 
   const shifted = prev.slice(1).map((pt, idx) => ({
@@ -72,7 +68,23 @@ function formatClockTime(ts: number): string {
   })
 }
 
-// Cache em memória da sessão para preservar histórico ao navegar entre páginas
+function formatNetTooltipRate(mbps: number, kbps: number): string {
+  if (mbps >= 1) return `${mbps.toFixed(2)} Mbps`
+  return `${kbps} KB/s`
+}
+
+function computeDynamicStorageSummary(snapshot: TelemetrySnapshot): string | null {
+  if (snapshot.volumes.length === 0) return null
+  const sumGb = snapshot.volumes.reduce((acc, v) => acc + v.totalGb, 0)
+  const capStr =
+    sumGb >= 950 ? `${(sumGb / 1024).toFixed(2)} TB` : `${Math.round(sumGb)} GB`
+  const usbCount = snapshot.volumes.filter((v) => v.isUsb).length
+  const unitLabel =
+    snapshot.volumes.length === 1 ? '1 unidade' : `${snapshot.volumes.length} unidades`
+  const usbSuffix = usbCount > 0 ? ` • ${usbCount} USB` : ''
+  return `${capStr} (${unitLabel}${usbSuffix})`
+}
+
 let cachedStore: TelemetryStoreState = {
   specs: null,
   latest: null,
@@ -80,7 +92,7 @@ let cachedStore: TelemetryStoreState = {
     cpu: [],
     memory: [],
     gpu: [],
-    io: []
+    network: []
   },
   isLoadingSpecs: true,
   isLoadingTelemetry: true,
@@ -102,32 +114,36 @@ function applySnapshot(snapshot: TelemetrySnapshot): void {
   const cpuVal = snapshot.cpu.usagePercent
   const memVal = snapshot.memory.usagePercent
   const gpuVal = snapshot.gpu.usagePercent ?? 0
-  const combinedIoMBps =
-    Math.round((snapshot.disk.totalMBps + snapshot.network.downloadMbps / 8) * 100) / 100
+
+  // Série dedicada exclusivamente à atividade de Rede (em KB/s combinados para alta sensibilidade visual)
+  const totalNetKBps = snapshot.network.downloadKBps + snapshot.network.uploadKBps
+  const netLabel = `↓ ${formatNetTooltipRate(snapshot.network.downloadMbps, snapshot.network.downloadKBps)} • ↑ ${formatNetTooltipRate(snapshot.network.uploadMbps, snapshot.network.uploadKBps)} • ${timeStr}`
 
   const isFirst = cachedStore.latest === null
+  const updatedStorageSummary = computeDynamicStorageSummary(snapshot)
+  const nextSpecs =
+    cachedStore.specs && updatedStorageSummary
+      ? { ...cachedStore.specs, storageSummary: updatedStorageSummary }
+      : cachedStore.specs
 
   cachedStore = {
     ...cachedStore,
+    specs: nextSpecs,
     latest: snapshot,
     isLoadingTelemetry: false,
     isSyncingPulse: true,
     history: isFirst
       ? {
-          cpu: createSeededSeries(cpuVal, `% • ${timeStr}`),
-          memory: createSeededSeries(memVal, `% • ${timeStr}`),
-          gpu: createSeededSeries(gpuVal, `% • ${timeStr}`),
-          io: createSeededSeries(combinedIoMBps, ` MB/s • ${timeStr}`)
+          cpu: createSeededSeries(cpuVal, `${cpuVal}% • ${timeStr}`),
+          memory: createSeededSeries(memVal, `${memVal}% • ${timeStr}`),
+          gpu: createSeededSeries(gpuVal, `${gpuVal}% • ${timeStr}`),
+          network: createSeededSeries(totalNetKBps, netLabel)
         }
       : {
           cpu: pushSeriesPoint(cachedStore.history.cpu, cpuVal, `${cpuVal}% • ${timeStr}`),
           memory: pushSeriesPoint(cachedStore.history.memory, memVal, `${memVal}% • ${timeStr}`),
           gpu: pushSeriesPoint(cachedStore.history.gpu, gpuVal, `${gpuVal}% • ${timeStr}`),
-          io: pushSeriesPoint(
-            cachedStore.history.io,
-            combinedIoMBps,
-            `${combinedIoMBps.toFixed(2)} MB/s • ${timeStr}`
-          )
+          network: pushSeriesPoint(cachedStore.history.network, totalNetKBps, netLabel)
         }
   }
 
@@ -145,9 +161,12 @@ function ensureTelemetryInitialized(): void {
   initialized = true
 
   void ipcClient.getDeviceSpecs().then((specs) => {
+    const dynamicStorage = cachedStore.latest
+      ? computeDynamicStorageSummary(cachedStore.latest)
+      : null
     cachedStore = {
       ...cachedStore,
-      specs,
+      specs: specs && dynamicStorage ? { ...specs, storageSummary: dynamicStorage } : specs,
       isLoadingSpecs: false
     }
     notifyListeners()

@@ -3,6 +3,7 @@ import type {
   GhostAppMeta,
   GhostModeBridge,
   IpcPingResponse,
+  OpenVolumeResult,
   TelemetrySnapshot
 } from '@shared/ipc'
 
@@ -83,5 +84,13 @@ export const ipcClient = {
     const bridge = getBridge()
     if (!bridge) return () => undefined
     return bridge.telemetry.onSnapshot(callback)
+  },
+
+  async openStorageVolume(mount: string): Promise<OpenVolumeResult> {
+    const bridge = getBridge()
+    if (!bridge) {
+      return { ok: false, error: 'Bridge IPC indisponível.' }
+    }
+    return bridge.storage.openVolume(mount)
   }
 }

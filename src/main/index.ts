@@ -1,12 +1,15 @@
 import { app, BrowserWindow, session } from 'electron'
 import { HardwareTelemetryProvider } from '@integrations/windows/hardware-telemetry'
 import { createMainWindow } from './window'
-import { registerIpcHandlers } from './ipc/register'
+import { registerIpcHandlers, type IpcRegistrationHandle } from './ipc/register'
 import { applySessionSecurityHeaders } from './security'
+import { StorageHotplugMonitor } from './storage-monitor'
 
 let mainWindow: BrowserWindow | null = null
-let stopTelemetryScheduler: (() => void) | null = null
+let ipcHandle: IpcRegistrationHandle | null = null
+
 const telemetryProvider = new HardwareTelemetryProvider()
+const storageMonitor = new StorageHotplugMonitor(() => mainWindow)
 
 const gotSingleInstanceLock = app.requestSingleInstanceLock()
 
@@ -27,28 +30,37 @@ if (!gotSingleInstanceLock) {
     const isDev = Boolean(devRendererUrl)
 
     applySessionSecurityHeaders(session.defaultSession, isDev)
-    stopTelemetryScheduler = registerIpcHandlers(
+    ipcHandle = registerIpcHandlers(
       () => mainWindow,
       telemetryProvider,
+      storageMonitor,
       devRendererUrl
     )
 
-    mainWindow = createMainWindow(devRendererUrl)
+    const attachMainWindow = (url?: string): BrowserWindow => {
+      const win = createMainWindow(url)
+      storageMonitor.attachWindowDeviceHook(win, () => {
+        ipcHandle?.triggerImmediateRefresh()
+      })
+      win.on('closed', () => {
+        mainWindow = null
+      })
+      return win
+    }
 
-    mainWindow.on('closed', () => {
-      mainWindow = null
-    })
+    mainWindow = attachMainWindow(devRendererUrl)
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) {
-        mainWindow = createMainWindow(devRendererUrl)
+        mainWindow = attachMainWindow(devRendererUrl)
       }
     })
   })
 
   app.on('before-quit', () => {
-    stopTelemetryScheduler?.()
-    stopTelemetryScheduler = null
+    ipcHandle?.stop()
+    ipcHandle = null
+    storageMonitor.dispose()
     telemetryProvider.dispose()
   })
 

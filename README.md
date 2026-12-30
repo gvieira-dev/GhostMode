@@ -50,7 +50,7 @@ O **GhostMode** opera em janela própria do Electron sem depender de navegador e
 O sistema é organizado em **sete módulos**:
 
 1. **Dashboard**
-   - Visão consolidada do estado do sistema, card de **Especificações do Dispositivo** (Processador, Placa de Vídeo, Memória RAM, Armazenamento e Sistema), atalhos rápidos entre módulos e indicadores **Ao Vivo** (CPU, Memória, GPU e Disco & Rede) preparados para atualização automática a cada **5 segundos**.
+   - Visão consolidada do estado do sistema, card de **Especificações do Dispositivo** (Processador, Placa de Vídeo, Memória RAM, Armazenamento e Sistema), atalhos rápidos entre módulos, indicadores **Ao Vivo** independentes (**CPU**, **Memória**, **GPU** e **Rede**) com atualização automática a cada **5 segundos** e seção dinâmica **Unidades de Armazenamento** (1 card clicável por disco interno ou dispositivo USB, com detecção *hotplug*, notificação nativa do Windows ao conectar pendrives/HDs externos e abertura direta no Explorador de Arquivos).
 2. **Debloat Windows**
    - Catálogo categorizado (*Todos*, *Apps Pré-instalados*, *Sugestões & Feeds* e *Recursos Opcionais*) para identificação e remoção segura e reversível de aplicativos e componentes desnecessários do Windows.
 3. **Personalização**

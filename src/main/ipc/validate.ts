@@ -2,6 +2,7 @@ import type { BrowserWindow, IpcMainInvokeEvent } from 'electron'
 import { IPC_INVOKE_CHANNELS, type IpcInvokeChannel } from '@shared/ipc'
 
 const ALLOWED_CHANNELS = new Set<string>(Object.values(IPC_INVOKE_CHANNELS))
+const DRIVE_MOUNT_REGEX = /^[A-Z]:$/
 
 export function assertTrustedIpcSender(
   event: IpcMainInvokeEvent,
@@ -41,4 +42,17 @@ export function assertEmptyPayload(args: unknown[]): void {
   if (args.length > 0 && args[0] !== undefined) {
     throw new Error('[IPC Security] Payload inesperado recebido em canal sem parâmetros.')
   }
+}
+
+export function assertValidVolumeMount(args: unknown[]): string {
+  if (args.length !== 1 || typeof args[0] !== 'string') {
+    throw new Error('[IPC Security] Identificador de unidade ausente ou inválido.')
+  }
+
+  const normalized = args[0].trim().toUpperCase()
+  if (!DRIVE_MOUNT_REGEX.test(normalized)) {
+    throw new Error(`[IPC Security] Formato de unidade bloqueado: ${args[0]}`)
+  }
+
+  return normalized
 }

@@ -1,4 +1,4 @@
-import { app, ipcMain, type BrowserWindow } from 'electron'
+import { app, ipcMain, shell, type BrowserWindow } from 'electron'
 import pkg from '../../../package.json'
 import {
   IPC_EVENT_CHANNELS,
@@ -6,18 +6,30 @@ import {
   type DeviceSpecifications,
   type GhostAppMeta,
   type IpcPingResponse,
+  type OpenVolumeResult,
   type TelemetrySnapshot
 } from '@shared/ipc'
 import type { HardwareTelemetryProvider } from '@integrations/windows/hardware-telemetry'
-import { assertEmptyPayload, assertTrustedIpcSender } from './validate'
+import type { StorageHotplugMonitor } from '../storage-monitor'
+import {
+  assertEmptyPayload,
+  assertTrustedIpcSender,
+  assertValidVolumeMount
+} from './validate'
 
 const TELEMETRY_INTERVAL_MS = 5000
+
+export interface IpcRegistrationHandle {
+  readonly stop: () => void
+  readonly triggerImmediateRefresh: () => void
+}
 
 export function registerIpcHandlers(
   getMainWindow: () => BrowserWindow | null,
   telemetryProvider: HardwareTelemetryProvider,
+  storageMonitor: StorageHotplugMonitor,
   devRendererUrl?: string
-): () => void {
+): IpcRegistrationHandle {
   ipcMain.handle(IPC_INVOKE_CHANNELS.APP_GET_META, (event, ...args): GhostAppMeta => {
     assertTrustedIpcSender(event, IPC_INVOKE_CHANNELS.APP_GET_META, getMainWindow(), devRendererUrl)
     assertEmptyPayload(args)
@@ -105,29 +117,69 @@ export function registerIpcHandlers(
         devRendererUrl
       )
       assertEmptyPayload(args)
-      return telemetryProvider.collectSnapshot()
+      const snapshot = await telemetryProvider.collectSnapshot()
+      storageMonitor.reconcile(snapshot.volumes)
+      return snapshot
     }
   )
 
-  // Agendador único compensado de 5 segundos exatos (sem drift nem sobreposição)
+  ipcMain.handle(
+    IPC_INVOKE_CHANNELS.STORAGE_OPEN_VOLUME,
+    async (event, ...args): Promise<OpenVolumeResult> => {
+      assertTrustedIpcSender(
+        event,
+        IPC_INVOKE_CHANNELS.STORAGE_OPEN_VOLUME,
+        getMainWindow(),
+        devRendererUrl
+      )
+      const mount = assertValidVolumeMount(args)
+
+      if (!telemetryProvider.isKnownMountedVolume(mount)) {
+        const snap = await telemetryProvider.collectSnapshot()
+        storageMonitor.reconcile(snap.volumes)
+      }
+
+      if (!telemetryProvider.isKnownMountedVolume(mount)) {
+        return {
+          ok: false,
+          error: `A unidade ${mount} não está montada no momento.`
+        }
+      }
+
+      const errorMessage = await shell.openPath(`${mount}\\`)
+      if (errorMessage) {
+        return { ok: false, error: errorMessage }
+      }
+      return { ok: true }
+    }
+  )
+
+  // Agendador único compensado de 5 segundos exatos + suporte a trigger imediato por hotplug USB
   let stopped = false
   let timerId: ReturnType<typeof setTimeout> | null = null
 
   const scheduleNextTick = (delayMs: number): void => {
     if (stopped) return
+    if (timerId) clearTimeout(timerId)
     timerId = setTimeout(() => {
-      void runTelemetryCycle()
+      void runTelemetryCycle(false)
     }, delayMs)
   }
 
-  const runTelemetryCycle = async (): Promise<void> => {
+  const runTelemetryCycle = async (forceEvenIfMinimized: boolean): Promise<void> => {
     if (stopped) return
     const cycleStart = Date.now()
     const win = getMainWindow()
 
-    if (win && !win.isDestroyed() && !win.isMinimized()) {
+    // Se for hotplug USB, executamos mesmo com janela minimizada para disparar a Notificação do Windows!
+    const canCollect =
+      win && !win.isDestroyed() && (forceEvenIfMinimized || !win.isMinimized())
+
+    if (canCollect) {
       try {
         const snapshot = await telemetryProvider.collectSnapshot()
+        storageMonitor.reconcile(snapshot.volumes)
+
         const activeWin = getMainWindow()
         if (!stopped && activeWin && !activeWin.isDestroyed()) {
           activeWin.webContents.send(IPC_EVENT_CHANNELS.TELEMETRY_UPDATED, snapshot)
@@ -142,13 +194,23 @@ export function registerIpcHandlers(
     scheduleNextTick(nextDelay)
   }
 
+  const triggerImmediateRefresh = (): void => {
+    if (stopped) return
+    void telemetryProvider.invalidateStorageTopology().then(() => {
+      void runTelemetryCycle(true)
+    })
+  }
+
   scheduleNextTick(TELEMETRY_INTERVAL_MS)
 
-  return () => {
-    stopped = true
-    if (timerId) {
-      clearTimeout(timerId)
-      timerId = null
-    }
+  return {
+    stop: () => {
+      stopped = true
+      if (timerId) {
+        clearTimeout(timerId)
+        timerId = null
+      }
+    },
+    triggerImmediateRefresh
   }
 }

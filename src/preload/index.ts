@@ -13,7 +13,9 @@ function isValidSnapshot(val: unknown): val is TelemetrySnapshot {
     'timestamp' in val &&
     typeof (val as TelemetrySnapshot).timestamp === 'number' &&
     'cpu' in val &&
-    'memory' in val
+    'memory' in val &&
+    'volumes' in val &&
+    Array.isArray((val as TelemetrySnapshot).volumes)
   )
 }
 
@@ -53,6 +55,10 @@ const ghostModeApi: GhostModeBridge = Object.freeze({
         ipcRenderer.removeListener(IPC_EVENT_CHANNELS.TELEMETRY_UPDATED, listener)
       }
     }
+  }),
+  storage: Object.freeze({
+    openVolume: (mount: string) =>
+      ipcRenderer.invoke(IPC_INVOKE_CHANNELS.STORAGE_OPEN_VOLUME, mount)
   })
 })
 
