@@ -1,0 +1,57 @@
+import * as React from 'react'
+import { GHOST_MODULES, getModuleById } from '@/config/modules'
+import type { ModuleId } from '@/types/navigation'
+import { useGhostBridge } from '@/hooks/use-ghost-bridge'
+import { TooltipProvider } from '@/components/ui/tooltip'
+import { ScrollArea } from '@/components/ui/scroll-area'
+import { TitleBar } from './TitleBar'
+import { Sidebar } from './Sidebar'
+import { ModuleHeader } from './ModuleHeader'
+
+interface AppShellProps {
+  activeModule: ModuleId
+  onSelectModule: (id: ModuleId) => void
+  children: React.ReactNode
+}
+
+export function AppShell({
+  activeModule,
+  onSelectModule,
+  children
+}: AppShellProps): React.JSX.Element {
+  const { meta } = useGhostBridge()
+  const currentModule = getModuleById(activeModule)
+
+  React.useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent): void => {
+      if (!event.altKey || event.ctrlKey || event.shiftKey || event.metaKey) return
+      const index = Number(event.key) - 1
+      if (index >= 0 && index < GHOST_MODULES.length) {
+        event.preventDefault()
+        onSelectModule(GHOST_MODULES[index].id)
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [onSelectModule])
+
+  return (
+    <TooltipProvider>
+      <div className="flex h-screen w-screen overflow-hidden bg-[#0d0f12] text-foreground">
+        <Sidebar activeModule={activeModule} onSelectModule={onSelectModule} />
+
+        <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+          <TitleBar meta={meta} />
+
+          <ScrollArea className="flex-1">
+            <div key={activeModule} className="mx-auto w-full max-w-[1320px] pb-8 animate-fade-in">
+              <ModuleHeader module={currentModule} />
+              <main className="px-8">{children}</main>
+            </div>
+          </ScrollArea>
+        </div>
+      </div>
+    </TooltipProvider>
+  )
+}

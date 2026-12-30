@@ -1,0 +1,24 @@
+appId: com.ghostmode.desktop
+productName: GhostMode
+copyright: Copyright © 2026 GhostMode
+directories:
+  buildResources: resources
+  output: release
+files:
+  - dist-electron/**/*
+  - package.json
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: resources/icon.ico
+  artifactName: ${productName}-Setup-${version}.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: GhostMode
+  uninstallDisplayName: GhostMode
