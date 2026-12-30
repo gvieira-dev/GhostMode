@@ -4,11 +4,14 @@ export const IPC_INVOKE_CHANNELS = Object.freeze({
   WINDOW_MINIMIZE: 'ghostmode:window:minimize',
   WINDOW_TOGGLE_MAXIMIZE: 'ghostmode:window:toggle-maximize',
   WINDOW_CLOSE: 'ghostmode:window:close',
-  WINDOW_IS_MAXIMIZED: 'ghostmode:window:is-maximized'
+  WINDOW_IS_MAXIMIZED: 'ghostmode:window:is-maximized',
+  TELEMETRY_GET_SPECS: 'ghostmode:telemetry:get-specs',
+  TELEMETRY_GET_SNAPSHOT: 'ghostmode:telemetry:get-snapshot'
 } as const)
 
 export const IPC_EVENT_CHANNELS = Object.freeze({
-  WINDOW_MAXIMIZED_CHANGED: 'ghostmode:window:maximized-changed'
+  WINDOW_MAXIMIZED_CHANGED: 'ghostmode:window:maximized-changed',
+  TELEMETRY_UPDATED: 'ghostmode:telemetry:updated'
 } as const)
 
 export type IpcInvokeChannel =
@@ -27,7 +30,7 @@ export interface SecurityProfile {
 export interface GhostAppMeta {
   readonly name: string
   readonly version: string
-  readonly stage: 'foundation'
+  readonly stage: 'foundation' | 'dashboard-active'
   readonly runtimeConnected: boolean
   readonly security: SecurityProfile
 }
@@ -35,6 +38,53 @@ export interface GhostAppMeta {
 export interface IpcPingResponse {
   readonly ok: boolean
   readonly timestamp: number
+}
+
+export interface DeviceSpecifications {
+  readonly cpuModel: string
+  readonly cpuCores: number
+  readonly cpuThreads: number
+  readonly gpuModel: string
+  readonly gpuVramTotalGb: number | null
+  readonly ramTotalGb: number
+  readonly ramSummary: string
+  readonly storageSummary: string
+  readonly osSummary: string
+}
+
+export interface TelemetrySnapshot {
+  readonly timestamp: number
+  readonly healthScore: number
+  readonly cpu: {
+    readonly usagePercent: number
+    readonly speedGhz: number
+    readonly tempCelsius: number | null
+  }
+  readonly memory: {
+    readonly usagePercent: number
+    readonly usedGb: number
+    readonly totalGb: number
+    readonly availableGb: number
+  }
+  readonly gpu: {
+    readonly usagePercent: number | null
+    readonly vramUsedGb: number | null
+    readonly vramTotalGb: number | null
+    readonly tempCelsius: number | null
+  }
+  readonly disk: {
+    readonly readMBps: number
+    readonly writeMBps: number
+    readonly totalMBps: number
+    readonly activePercent: number
+  }
+  readonly network: {
+    readonly interfaceName: string | null
+    readonly downloadMbps: number
+    readonly uploadMbps: number
+    readonly downloadKBps: number
+    readonly uploadKBps: number
+  }
 }
 
 export interface GhostModeBridge {
@@ -48,5 +98,10 @@ export interface GhostModeBridge {
     close: () => Promise<void>
     isMaximized: () => Promise<boolean>
     onMaximizedChange: (callback: (isMaximized: boolean) => void) => () => void
+  }
+  readonly telemetry: {
+    getSpecs: () => Promise<DeviceSpecifications>
+    getSnapshot: () => Promise<TelemetrySnapshot>
+    onSnapshot: (callback: (snapshot: TelemetrySnapshot) => void) => () => void
   }
 }

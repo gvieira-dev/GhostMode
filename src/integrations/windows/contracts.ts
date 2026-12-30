@@ -27,9 +27,9 @@ export const WINDOWS_INTEGRATION_BOUNDARIES: readonly WindowsIntegrationDescript
     {
       moduleId: 'dashboard',
       boundaryName: 'HardwareTelemetryProvider',
-      status: 'planned',
+      status: 'ready',
       requiresElevation: false,
-      summary: 'Coleta periódica (5s) de CPU, GPU, RAM, sensores térmicos, armazenamento e rede.'
+      summary: 'Coleta periódica ativa (5s) de CPU, GPU, RAM, sensores térmicos, armazenamento e rede.'
     },
     {
       moduleId: 'debloat',

@@ -1,4 +1,10 @@
-import type { GhostAppMeta, GhostModeBridge, IpcPingResponse } from '@shared/ipc'
+import type {
+  DeviceSpecifications,
+  GhostAppMeta,
+  GhostModeBridge,
+  IpcPingResponse,
+  TelemetrySnapshot
+} from '@shared/ipc'
 
 function getBridge(): GhostModeBridge | undefined {
   if (typeof window === 'undefined') return undefined
@@ -59,5 +65,23 @@ export const ipcClient = {
     const bridge = getBridge()
     if (!bridge) return () => undefined
     return bridge.window.onMaximizedChange(callback)
+  },
+
+  async getDeviceSpecs(): Promise<DeviceSpecifications | null> {
+    const bridge = getBridge()
+    if (!bridge) return null
+    return bridge.telemetry.getSpecs()
+  },
+
+  async getTelemetrySnapshot(): Promise<TelemetrySnapshot | null> {
+    const bridge = getBridge()
+    if (!bridge) return null
+    return bridge.telemetry.getSnapshot()
+  },
+
+  onTelemetrySnapshot(callback: (snapshot: TelemetrySnapshot) => void): () => void {
+    const bridge = getBridge()
+    if (!bridge) return () => undefined
+    return bridge.telemetry.onSnapshot(callback)
   }
 }

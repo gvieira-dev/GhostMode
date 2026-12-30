@@ -2,8 +2,20 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import {
   IPC_EVENT_CHANNELS,
   IPC_INVOKE_CHANNELS,
-  type GhostModeBridge
+  type GhostModeBridge,
+  type TelemetrySnapshot
 } from '@shared/ipc'
+
+function isValidSnapshot(val: unknown): val is TelemetrySnapshot {
+  return (
+    typeof val === 'object' &&
+    val !== null &&
+    'timestamp' in val &&
+    typeof (val as TelemetrySnapshot).timestamp === 'number' &&
+    'cpu' in val &&
+    'memory' in val
+  )
+}
 
 const ghostModeApi: GhostModeBridge = Object.freeze({
   app: Object.freeze({
@@ -24,6 +36,21 @@ const ghostModeApi: GhostModeBridge = Object.freeze({
       ipcRenderer.on(IPC_EVENT_CHANNELS.WINDOW_MAXIMIZED_CHANGED, listener)
       return () => {
         ipcRenderer.removeListener(IPC_EVENT_CHANNELS.WINDOW_MAXIMIZED_CHANGED, listener)
+      }
+    }
+  }),
+  telemetry: Object.freeze({
+    getSpecs: () => ipcRenderer.invoke(IPC_INVOKE_CHANNELS.TELEMETRY_GET_SPECS),
+    getSnapshot: () => ipcRenderer.invoke(IPC_INVOKE_CHANNELS.TELEMETRY_GET_SNAPSHOT),
+    onSnapshot: (callback: (snapshot: TelemetrySnapshot) => void) => {
+      const listener = (_event: IpcRendererEvent, payload: unknown): void => {
+        if (isValidSnapshot(payload)) {
+          callback(payload)
+        }
+      }
+      ipcRenderer.on(IPC_EVENT_CHANNELS.TELEMETRY_UPDATED, listener)
+      return () => {
+        ipcRenderer.removeListener(IPC_EVENT_CHANNELS.TELEMETRY_UPDATED, listener)
       }
     }
   })

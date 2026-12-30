@@ -2,8 +2,8 @@
 
 Aplicativo desktop independente para **Windows 10 e Windows 11**, projetado para monitoramento, otimização, personalização e manutenção do sistema operacional com interface moderna, minimalista e arquitetura focada em segurança.
 
-> **Estágio Atual — Etapa 1 (Fundação Técnica e Visual):**
-> A estrutura completa da aplicação desktop, identidade visual, navegação entre os sete módulos, isolamento de segurança Electron/IPC e configuração de instalador `.exe` estão implementadas e funcionais. As integrações nativas com o Windows serão desenvolvidas incrementalmente, módulo por módulo.
+> **Estágio Atual — Fundação Concluída & Módulo Dashboard Ativo:**
+> A arquitetura desktop segura em Electron, a identidade visual em camadas translúcidas e o módulo **Dashboard** (com leitura real de especificações do dispositivo, monitoramento ao vivo de CPU, GPU, RAM, temperaturas, disco e rede a cada 5s e gráficos Recharts animados) estão implementados e funcionais. Os demais módulos serão conectados ao Windows incrementalmente.
 
 ---
 

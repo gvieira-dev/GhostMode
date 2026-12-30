@@ -1,11 +1,13 @@
 import { app, BrowserWindow, session } from 'electron'
+import { HardwareTelemetryProvider } from '@integrations/windows/hardware-telemetry'
 import { createMainWindow } from './window'
 import { registerIpcHandlers } from './ipc/register'
 import { applySessionSecurityHeaders } from './security'
 
 let mainWindow: BrowserWindow | null = null
+let stopTelemetryScheduler: (() => void) | null = null
+const telemetryProvider = new HardwareTelemetryProvider()
 
-// Garante instância única do aplicativo desktop GhostMode no Windows
 const gotSingleInstanceLock = app.requestSingleInstanceLock()
 
 if (!gotSingleInstanceLock) {
@@ -25,7 +27,11 @@ if (!gotSingleInstanceLock) {
     const isDev = Boolean(devRendererUrl)
 
     applySessionSecurityHeaders(session.defaultSession, isDev)
-    registerIpcHandlers(() => mainWindow, devRendererUrl)
+    stopTelemetryScheduler = registerIpcHandlers(
+      () => mainWindow,
+      telemetryProvider,
+      devRendererUrl
+    )
 
     mainWindow = createMainWindow(devRendererUrl)
 
@@ -38,6 +44,12 @@ if (!gotSingleInstanceLock) {
         mainWindow = createMainWindow(devRendererUrl)
       }
     })
+  })
+
+  app.on('before-quit', () => {
+    stopTelemetryScheduler?.()
+    stopTelemetryScheduler = null
+    telemetryProvider.dispose()
   })
 
   app.on('window-all-closed', () => {
