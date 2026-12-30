@@ -1,16 +1,7 @@
-import { existsSync } from 'node:fs'
-import { join } from 'node:path'
-import { Notification, shell, type BrowserWindow } from 'electron'
-import type { StorageVolumeInfo } from '@shared/ipc'
+import type { BrowserWindow } from 'electron'
+import { IPC_EVENT_CHANNELS, type StorageVolumeInfo } from '@shared/ipc'
 
 const WM_DEVICECHANGE = 0x0219
-
-function formatCapacityLabel(gb: number): string {
-  if (gb >= 1000) {
-    return `${(gb / 1024).toFixed(2)} TB`
-  }
-  return `${gb.toFixed(1)} GB`
-}
 
 function buildVolumeIdentityKey(vol: StorageVolumeInfo): string {
   return `${vol.mount}|${vol.model}|${vol.totalGb}`
@@ -28,9 +19,8 @@ export class StorageHotplugMonitor {
   }
 
   /**
-   * Compara a lista atual de volumes com o estado anterior.
-   * Dispara notificação nativa do Windows apenas para novos dispositivos USB conectados
-   * após a leitura inicial do aplicativo.
+   * Compara a lista atual de volumes com o estado anterior e envia evento IPC
+   * exclusivamente para a notificação interna do GhostMode (sem duplicar o toast do Windows).
    */
   reconcile(volumes: readonly StorageVolumeInfo[]): StorageVolumeInfo[] {
     const nextKeys = new Set<string>()
@@ -48,42 +38,18 @@ export class StorageHotplugMonitor {
     this.knownVolumeKeys = nextKeys
     this.initialized = true
 
-    for (const usbVol of newlyConnectedUsb) {
-      this.showUsbConnectedNotification(usbVol)
+    if (newlyConnectedUsb.length > 0) {
+      const win = this.getMainWindow()
+      if (win && !win.isDestroyed()) {
+        for (const usbVol of newlyConnectedUsb) {
+          win.webContents.send(IPC_EVENT_CHANNELS.STORAGE_USB_CONNECTED, usbVol)
+        }
+      }
     }
 
     return newlyConnectedUsb
   }
 
-  private showUsbConnectedNotification(vol: StorageVolumeInfo): void {
-    if (!Notification.isSupported()) return
-
-    const iconPath = join(__dirname, '../../resources/icon.png')
-    const displayName =
-      vol.label && vol.label !== 'Unidade USB' ? `${vol.label} (${vol.mount})` : `${vol.model} (${vol.mount})`
-
-    const notification = new Notification({
-      title: 'Novo armazenamento USB identificado',
-      body: `${displayName} • ${formatCapacityLabel(vol.freeGb)} livres de ${formatCapacityLabel(vol.totalGb)}`,
-      ...(existsSync(iconPath) ? { icon: iconPath } : {})
-    })
-
-    notification.on('click', () => {
-      const win = this.getMainWindow()
-      if (win && !win.isDestroyed()) {
-        if (win.isMinimized()) win.restore()
-        win.focus()
-      }
-      void shell.openPath(`${vol.mount}\\`)
-    })
-
-    notification.show()
-  }
-
-  /**
-   * Escuta eventos nativos Win32 WM_DEVICECHANGE na janela principal para detectar
-   * conexão ou remoção de pendrives e HDs externos imediatamente, com zero uso de CPU ociosa.
-   */
   attachWindowDeviceHook(win: BrowserWindow, onVolumeChangeSignal: () => void): void {
     if (process.platform !== 'win32') return
 
@@ -91,12 +57,10 @@ export class StorageHotplugMonitor {
       if (this.debounceFast) clearTimeout(this.debounceFast)
       if (this.debounceSlow) clearTimeout(this.debounceSlow)
 
-      // Primeira leitura rápida após montagem imediata de pendrives
       this.debounceFast = setTimeout(() => {
         onVolumeChangeSignal()
       }, 700)
 
-      // Segunda verificação para HDs/SSDs externos USB que levam ~2s para montar a partição
       this.debounceSlow = setTimeout(() => {
         onVolumeChangeSignal()
       }, 2300)

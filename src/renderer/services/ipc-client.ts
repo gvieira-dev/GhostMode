@@ -4,6 +4,7 @@ import type {
   GhostModeBridge,
   IpcPingResponse,
   OpenVolumeResult,
+  StorageVolumeInfo,
   TelemetrySnapshot
 } from '@shared/ipc'
 
@@ -92,5 +93,11 @@ export const ipcClient = {
       return { ok: false, error: 'Bridge IPC indisponível.' }
     }
     return bridge.storage.openVolume(mount)
+  },
+
+  onUsbConnected(callback: (volume: StorageVolumeInfo) => void): () => void {
+    const bridge = getBridge()
+    if (!bridge) return () => undefined
+    return bridge.storage.onUsbConnected(callback)
   }
 }

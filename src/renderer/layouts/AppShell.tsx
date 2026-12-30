@@ -3,6 +3,7 @@ import { GHOST_MODULES, getModuleById } from '@/config/modules'
 import type { ModuleId } from '@/types/navigation'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { UsbToastHost } from '@/components/shared/UsbToastHost'
 import { TitleBar } from './TitleBar'
 import { Sidebar } from './Sidebar'
 import { ModuleHeader } from './ModuleHeader'
@@ -51,6 +52,8 @@ export function AppShell({
               <main className="px-8">{children}</main>
             </div>
           </ScrollArea>
+
+          <UsbToastHost />
         </div>
       </div>
     </TooltipProvider>

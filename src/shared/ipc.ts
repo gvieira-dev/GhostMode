@@ -12,7 +12,8 @@ export const IPC_INVOKE_CHANNELS = Object.freeze({
 
 export const IPC_EVENT_CHANNELS = Object.freeze({
   WINDOW_MAXIMIZED_CHANGED: 'ghostmode:window:maximized-changed',
-  TELEMETRY_UPDATED: 'ghostmode:telemetry:updated'
+  TELEMETRY_UPDATED: 'ghostmode:telemetry:updated',
+  STORAGE_USB_CONNECTED: 'ghostmode:storage:usb-connected'
 } as const)
 
 export type IpcInvokeChannel =
@@ -132,5 +133,6 @@ export interface GhostModeBridge {
   }
   readonly storage: {
     openVolume: (mount: string) => Promise<OpenVolumeResult>
+    onUsbConnected: (callback: (volume: StorageVolumeInfo) => void) => () => void
   }
 }

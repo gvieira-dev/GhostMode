@@ -3,6 +3,7 @@ import {
   IPC_EVENT_CHANNELS,
   IPC_INVOKE_CHANNELS,
   type GhostModeBridge,
+  type StorageVolumeInfo,
   type TelemetrySnapshot
 } from '@shared/ipc'
 
@@ -16,6 +17,17 @@ function isValidSnapshot(val: unknown): val is TelemetrySnapshot {
     'memory' in val &&
     'volumes' in val &&
     Array.isArray((val as TelemetrySnapshot).volumes)
+  )
+}
+
+function isValidStorageVolume(val: unknown): val is StorageVolumeInfo {
+  return (
+    typeof val === 'object' &&
+    val !== null &&
+    'mount' in val &&
+    typeof (val as StorageVolumeInfo).mount === 'string' &&
+    'isUsb' in val &&
+    typeof (val as StorageVolumeInfo).isUsb === 'boolean'
   )
 }
 
@@ -58,7 +70,18 @@ const ghostModeApi: GhostModeBridge = Object.freeze({
   }),
   storage: Object.freeze({
     openVolume: (mount: string) =>
-      ipcRenderer.invoke(IPC_INVOKE_CHANNELS.STORAGE_OPEN_VOLUME, mount)
+      ipcRenderer.invoke(IPC_INVOKE_CHANNELS.STORAGE_OPEN_VOLUME, mount),
+    onUsbConnected: (callback: (volume: StorageVolumeInfo) => void) => {
+      const listener = (_event: IpcRendererEvent, payload: unknown): void => {
+        if (isValidStorageVolume(payload)) {
+          callback(payload)
+        }
+      }
+      ipcRenderer.on(IPC_EVENT_CHANNELS.STORAGE_USB_CONNECTED, listener)
+      return () => {
+        ipcRenderer.removeListener(IPC_EVENT_CHANNELS.STORAGE_USB_CONNECTED, listener)
+      }
+    }
   })
 })
 
