@@ -36,9 +36,9 @@ export function DriversPage(): React.JSX.Element {
                 aria-selected={active}
                 onClick={() => setSelectedClass(cls.id)}
                 className={cn(
-                  'rounded-lg px-3.5 py-1.5 text-xs font-medium transition-all',
+                  'rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors',
                   active
-                    ? 'bg-[#2563eb] text-white shadow-[0_2px_10px_-2px_rgba(37,99,235,0.6),inset_0_1px_0_rgba(255,255,255,0.2)]'
+                    ? 'bg-[#2563eb] text-white'
                     : 'text-muted-foreground hover:text-foreground'
                 )}
               >

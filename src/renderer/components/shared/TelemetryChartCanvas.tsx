@@ -105,7 +105,7 @@ export function TelemetryChartCanvas({
                   const pt = payload[0]?.payload as ChartSeriesPoint | undefined
                   if (!pt) return null
                   return (
-                    <div className="rounded-lg border border-white/[0.12] bg-[#10141d]/90 px-2 py-1 font-mono text-[10px] text-white shadow-lg backdrop-blur-md">
+                    <div className="rounded-lg border border-white/[0.09] bg-[#10141d]/95 px-2 py-1 font-mono text-[10px] text-white shadow-md">
                       {pt.label}
                     </div>
                   )

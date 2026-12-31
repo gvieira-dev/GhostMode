@@ -100,23 +100,17 @@ export function StartupSplash({ onFinished }: StartupSplashProps): React.JSX.Ele
     <div
       aria-label="Inicializando GhostMode"
       className={cn(
-        'app-drag-region fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#080a0d] transition-all duration-500 ease-out',
+        'app-drag-region fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#0a0c10] transition-all duration-500 ease-out',
         exiting ? 'pointer-events-none scale-[1.015] opacity-0' : 'scale-100 opacity-100'
       )}
     >
-      {/* Luz ambiente radial discreta atrás do fantasma para destacar o contorno prateado */}
-      <div
-        className="pointer-events-none absolute h-[420px] w-[420px] rounded-full bg-[radial-gradient(circle,rgba(37,99,235,0.16)_0%,rgba(59,130,246,0.05)_42%,transparent_70%)]"
-        aria-hidden="true"
-      />
-
       <div className="relative flex flex-col items-center">
         {/* Logo flutuante acelerada por GPU */}
         <img
           src={ghostIntroLogo}
           alt="GhostMode"
           draggable={false}
-          className="gm-animate-intro-float h-44 w-auto select-none object-contain drop-shadow-[0_12px_28px_rgba(0,0,0,0.65)]"
+          className="gm-animate-intro-float h-44 w-auto select-none object-contain drop-shadow-[0_10px_22px_rgba(0,0,0,0.45)]"
         />
 
         {/* Sombra difusa no plano inferior sincronizada inversamente com a flutuação */}
@@ -126,11 +120,11 @@ export function StartupSplash({ onFinished }: StartupSplashProps): React.JSX.Ele
         />
 
         {/* Barra de carregamento minimalista e ultrafluida (scaleX na GPU, zero reflow) */}
-        <div className="mt-8 h-1 w-60 overflow-hidden rounded-full bg-white/[0.07]">
+        <div className="mt-16 h-1 w-60 overflow-hidden rounded-full bg-white/[0.07]">
           <div
             ref={barRef}
             style={{ transform: 'scaleX(0.04)' }}
-            className="h-full w-full origin-left rounded-full bg-gradient-to-r from-[#2563eb] via-[#3b82f6] to-[#93c5fd] shadow-[0_0_12px_rgba(59,130,246,0.6)] will-change-transform"
+            className="h-full w-full origin-left rounded-full bg-gradient-to-r from-[#2563eb] to-[#3b82f6] will-change-transform"
           />
         </div>
       </div>

@@ -81,7 +81,7 @@ export function ExpandableSection({
         type="button"
         onClick={() => setOpen((prev) => !prev)}
         aria-expanded={open}
-        className="flex w-full items-center justify-between gap-4 px-6 py-4 text-left transition-colors hover:bg-white/[0.03]"
+        className="flex w-full items-center justify-between gap-4 px-6 py-4 text-left transition-colors hover:bg-white/[0.025]"
       >
         <div>
           <span className="text-[13px] font-medium text-foreground/90">{title}</span>
@@ -97,7 +97,7 @@ export function ExpandableSection({
         />
       </button>
       {open && (
-        <div className="border-t border-white/[0.06] bg-[#0a0d12]/55 px-6 py-5 animate-fade-in">
+        <div className="border-t border-white/[0.06] bg-black/15 px-6 py-5 animate-fade-in">
           {children}
         </div>
       )}

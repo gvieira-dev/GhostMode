@@ -350,7 +350,7 @@ export function DashboardPage({
                   isLoadingTelemetry
                     ? 'animate-pulse bg-cobalt-400'
                     : isSyncingPulse
-                      ? 'scale-125 bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]'
+                      ? 'scale-125 bg-emerald-400'
                       : 'bg-emerald-400/75'
                 )}
               />
@@ -436,8 +436,8 @@ export function DashboardPage({
                           className={cn(
                             'absolute inset-0 rounded-[3px] bg-gradient-to-t transition-opacity duration-700 ease-out',
                             highHealth
-                              ? 'from-emerald-500/80 to-emerald-400 shadow-[0_0_10px_-3px_rgba(52,211,153,0.45)]'
-                              : 'from-cobalt-600/85 to-cobalt-400 shadow-[0_0_10px_-3px_rgba(59,130,246,0.45)]',
+                              ? 'from-emerald-500/70 to-emerald-400/90'
+                              : 'from-cobalt-600/75 to-cobalt-400/90',
                             isLit ? 'opacity-100' : 'opacity-0'
                           )}
                         />
@@ -535,8 +535,8 @@ export function DashboardPage({
 
       {/* Linha Intermediária: Acessos Rápidos */}
       <div className="space-y-2.5">
-        <h2 className="text-[11px] font-semibold tracking-[0.12em] text-[#7a8599] uppercase">
-          Acessos Rápidos
+        <h2 className="text-xs font-medium text-muted-foreground">
+          Acessos rápidos
         </h2>
 
         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
@@ -569,8 +569,8 @@ export function DashboardPage({
       {/* Linha Ao Vivo: 4 Cards Independentes (CPU, Memória, GPU e Rede) */}
       <div className="space-y-2.5">
         <div className="flex items-center justify-between">
-          <h2 className="text-[11px] font-semibold tracking-[0.12em] text-[#7a8599] uppercase">
-            Ao Vivo
+          <h2 className="text-xs font-medium text-muted-foreground">
+            Ao vivo
           </h2>
           {isLoadingTelemetry && (
             <span className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
@@ -582,13 +582,13 @@ export function DashboardPage({
 
         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
           {/* CPU */}
-          <div className="gm-surface-solid flex flex-col justify-between rounded-2xl p-4">
+          <div className="gm-glass flex flex-col justify-between rounded-2xl p-4">
             <div className="flex items-start justify-between">
               <div className="flex items-center gap-2">
-                <span className="flex h-6 w-6 items-center justify-center rounded-md bg-cobalt-500/15 text-cobalt-400">
+                <span className="flex h-6 w-6 items-center justify-center rounded-md bg-white/[0.05] text-muted-foreground">
                   <Cpu className="h-3.5 w-3.5" />
                 </span>
-                <span className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+                <span className="text-xs font-medium text-muted-foreground">
                   CPU
                 </span>
               </div>
@@ -641,13 +641,13 @@ export function DashboardPage({
           </div>
 
           {/* MEMÓRIA */}
-          <div className="gm-surface-solid flex flex-col justify-between rounded-2xl p-4">
+          <div className="gm-glass flex flex-col justify-between rounded-2xl p-4">
             <div className="flex items-start justify-between">
               <div className="flex items-center gap-2">
-                <span className="flex h-6 w-6 items-center justify-center rounded-md bg-emerald-500/15 text-emerald-400">
+                <span className="flex h-6 w-6 items-center justify-center rounded-md bg-white/[0.05] text-muted-foreground">
                   <MemoryStick className="h-3.5 w-3.5" />
                 </span>
-                <span className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+                <span className="text-xs font-medium text-muted-foreground">
                   Memória
                 </span>
               </div>
@@ -688,13 +688,13 @@ export function DashboardPage({
           </div>
 
           {/* GPU */}
-          <div className="gm-surface-solid flex flex-col justify-between rounded-2xl p-4">
+          <div className="gm-glass flex flex-col justify-between rounded-2xl p-4">
             <div className="flex items-start justify-between">
               <div className="flex items-center gap-2">
-                <span className="flex h-6 w-6 items-center justify-center rounded-md bg-cobalt-500/15 text-cobalt-400">
+                <span className="flex h-6 w-6 items-center justify-center rounded-md bg-white/[0.05] text-muted-foreground">
                   <MonitorCog className="h-3.5 w-3.5" />
                 </span>
-                <span className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+                <span className="text-xs font-medium text-muted-foreground">
                   GPU
                 </span>
               </div>
@@ -747,13 +747,13 @@ export function DashboardPage({
           </div>
 
           {/* REDE (Card Exclusivo) */}
-          <div className="gm-surface-solid flex flex-col justify-between rounded-2xl p-4">
+          <div className="gm-glass flex flex-col justify-between rounded-2xl p-4">
             <div className="flex items-start justify-between">
               <div className="flex items-center gap-2">
-                <span className="flex h-6 w-6 items-center justify-center rounded-md bg-cobalt-500/15 text-cobalt-400">
+                <span className="flex h-6 w-6 items-center justify-center rounded-md bg-white/[0.05] text-muted-foreground">
                   <Wifi className="h-3.5 w-3.5" />
                 </span>
-                <span className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+                <span className="text-xs font-medium text-muted-foreground">
                   Rede
                 </span>
               </div>
@@ -806,8 +806,8 @@ export function DashboardPage({
       {/* Seção Dinâmica: Unidades de Armazenamento (1 card por disco interno ou USB) */}
       <div className="space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-[11px] font-semibold tracking-[0.12em] text-[#7a8599] uppercase">
-            Unidades de Armazenamento
+          <h2 className="text-xs font-medium text-muted-foreground">
+            Unidades de armazenamento
           </h2>
 
           {!isLoadingTelemetry && volumes.length > 0 && (

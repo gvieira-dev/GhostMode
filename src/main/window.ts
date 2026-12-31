@@ -11,14 +11,14 @@ export function createMainWindow(devRendererUrl?: string): BrowserWindow {
   const iconPath = join(__dirname, '../../resources/icon.ico')
 
   const mainWindow = new BrowserWindow({
-    width: 1340,
-    height: 850,
+    width: 1420,
+    height: 790,
     minWidth: 1060,
-    minHeight: 680,
+    minHeight: 660,
     show: false,
     frame: false,
     title: 'GhostMode',
-    backgroundColor: '#080a0d',
+    backgroundColor: '#0a0c10',
     autoHideMenuBar: true,
     ...(existsSync(iconPath) ? { icon: iconPath } : {}),
     webPreferences: createSecureWebPreferences(preloadPath)

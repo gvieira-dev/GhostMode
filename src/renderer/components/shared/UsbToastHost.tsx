@@ -74,7 +74,7 @@ export function UsbToastHost(): React.JSX.Element | null {
             key={toast.id}
             role="status"
             className={cn(
-              'gm-glass pointer-events-auto flex w-[332px] items-start gap-3.5 rounded-2xl border-emerald-500/25 p-3.5 transition-all duration-200',
+              'gm-glass pointer-events-auto flex w-[332px] items-start gap-3.5 rounded-2xl border-emerald-500/20 p-3.5 transition-all duration-200',
               toast.closing
                 ? 'translate-y-1.5 opacity-0'
                 : 'animate-fade-in translate-y-0 opacity-100'

@@ -34,15 +34,15 @@ export function Sidebar({
             aria-label={mod.label}
             aria-current={isActive ? 'page' : undefined}
             className={cn(
-              'group relative flex h-10 w-10 items-center justify-center rounded-xl transition-all duration-150',
+              'group relative flex h-10 w-10 items-center justify-center rounded-xl transition-colors duration-150',
               isActive
-                ? 'bg-[#2563eb] text-white shadow-[0_4px_16px_-2px_rgba(37,99,235,0.65),inset_0_1px_0_rgba(255,255,255,0.22)]'
-                : 'text-[#848e9f] hover:bg-white/[0.06] hover:text-foreground'
+                ? 'bg-[#2563eb] text-white'
+                : 'text-[#7f8898] hover:bg-white/[0.05] hover:text-foreground'
             )}
           >
             {isActive && (
               <span
-                className="absolute -left-[11px] top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-[#3b82f6] shadow-[0_0_8px_rgba(59,130,246,0.75)]"
+                className="absolute -left-[11px] top-1/2 h-4 w-[2px] -translate-y-1/2 rounded-r-full bg-[#3b82f6]"
                 aria-hidden="true"
               />
             )}
@@ -61,14 +61,14 @@ export function Sidebar({
   }
 
   return (
-    <aside className="z-20 flex h-full w-[64px] shrink-0 flex-col items-center border-r border-white/[0.065] bg-[#07090d]/72 py-3.5 shadow-[6px_0_24px_-10px_rgba(0,0,0,0.7)] backdrop-blur-xl">
+    <aside className="z-20 flex h-full w-[64px] shrink-0 flex-col items-center border-r border-white/[0.06] bg-[#0a0c10]/80 py-3.5 backdrop-blur-xl">
       <Tooltip delayDuration={120}>
         <TooltipTrigger asChild>
           <button
             type="button"
             onClick={() => onSelectModule('dashboard')}
             aria-label="GhostMode — Ir para Dashboard"
-            className="app-no-drag mb-5 flex h-10 w-10 items-center justify-center rounded-xl transition-transform duration-150 hover:scale-105"
+            className="app-no-drag mb-5 flex h-10 w-10 items-center justify-center rounded-xl transition-opacity duration-150 hover:opacity-85"
           >
             <GhostMark className="h-6 w-6" />
           </button>

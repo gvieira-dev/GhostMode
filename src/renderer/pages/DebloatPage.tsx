@@ -51,9 +51,9 @@ export function DebloatPage(): React.JSX.Element {
                 aria-selected={active}
                 onClick={() => setSelectedScopeId(scope.id)}
                 className={cn(
-                  'rounded-lg px-3.5 py-1.5 text-xs font-medium transition-all',
+                  'rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors',
                   active
-                    ? 'bg-[#2563eb] text-white shadow-[0_2px_10px_-2px_rgba(37,99,235,0.6),inset_0_1px_0_rgba(255,255,255,0.2)]'
+                    ? 'bg-[#2563eb] text-white'
                     : 'text-muted-foreground hover:text-foreground'
                 )}
               >
@@ -76,7 +76,7 @@ export function DebloatPage(): React.JSX.Element {
 
       {/* Catálogo principal em vidro fosco com cabeçalho interno sólido */}
       <SectionPanel surface="glass" noPadding>
-        <div className="flex items-center justify-between border-b border-white/[0.07] bg-[#0b0e13]/45 px-6 py-4">
+        <div className="flex items-center justify-between border-b border-white/[0.06] bg-white/[0.015] px-6 py-4">
           <div>
             <h3 className="text-[13px] font-medium text-white">
               Catálogo — {activeScope.label}

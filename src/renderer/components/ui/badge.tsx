@@ -10,7 +10,7 @@ const badgeVariants = cva(
         default:
           'border-cobalt-500/25 bg-cobalt-500/10 text-cobalt-300',
         secondary:
-          'border-white/[0.06] bg-[#1a1e26] text-muted-foreground',
+          'border-white/[0.07] bg-white/[0.04] text-muted-foreground',
         outline:
           'border-white/[0.08] bg-transparent text-muted-foreground',
         emerald:

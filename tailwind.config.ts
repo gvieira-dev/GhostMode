@@ -66,8 +66,8 @@ const config: Config = {
         }
       },
       borderRadius: {
-        '2xl': '1rem',
-        xl: '0.875rem',
+        '2xl': '0.875rem',
+        xl: '0.75rem',
         lg: 'var(--radius)',
         md: 'calc(var(--radius) - 2px)',
         sm: 'calc(var(--radius) - 4px)'
