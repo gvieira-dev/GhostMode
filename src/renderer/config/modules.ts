@@ -19,9 +19,9 @@ export const MODULE_GROUP_LABELS: Record<ModuleGroup, string> = {
 export const GHOST_MODULES: readonly GhostModuleDefinition[] = [
   {
     id: 'dashboard',
-    label: 'Dashboard',
+    label: '',
     shortLabel: 'Dashboard',
-    subtitle: 'Visão geral do hardware, temperaturas, armazenamento e rede com ciclo de 5 segundos.',
+    subtitle: '',
     group: 'monitoring',
     icon: LayoutGrid,
     shortcutHint: 'Alt+1',

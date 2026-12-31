@@ -32,12 +32,25 @@ import { cn } from '@/lib/utils'
 
 interface DashboardPageProps {
   onNavigate?: (moduleId: ModuleId) => void
+  introComplete?: boolean
 }
 
 const STEP_BARS = Array.from({ length: 24 }, (_, index) => {
   const ratio = (index + 4) / 27
   return Math.round(ratio * 100)
 })
+
+type BarsIntroPhase = 'waiting' | 'rising' | 'holding' | 'settling' | 'done'
+
+const BARS_RISE_DURATION_MS = 620
+const BARS_RISE_STAGGER_MS = 28
+const BARS_RISE_TOTAL_MS =
+  BARS_RISE_DURATION_MS + BARS_RISE_STAGGER_MS * (STEP_BARS.length - 1)
+const BARS_HOLD_MS = 140
+const BARS_SETTLE_DURATION_MS = 700
+
+// Garante que a coreografia de entrada aconteça apenas uma vez por execução do app
+let dashboardIntroPlayed = false
 
 const QUICK_MODULES: readonly {
   id: ModuleId
@@ -220,7 +233,10 @@ function StorageVolumeCard({
   )
 }
 
-export function DashboardPage({ onNavigate }: DashboardPageProps): React.JSX.Element {
+export function DashboardPage({
+  onNavigate,
+  introComplete = false
+}: DashboardPageProps): React.JSX.Element {
   const {
     specs,
     latest,
@@ -229,6 +245,10 @@ export function DashboardPage({ onNavigate }: DashboardPageProps): React.JSX.Ele
     isLoadingTelemetry,
     isSyncingPulse
   } = useSystemTelemetry()
+
+  const [barsPhase, setBarsPhase] = React.useState<BarsIntroPhase>(() =>
+    dashboardIntroPlayed ? 'done' : 'waiting'
+  )
 
   const animatedScore = useAnimatedNumber(latest?.healthScore ?? null)
   const animatedCpu = useAnimatedNumber(latest?.cpu.usagePercent ?? null)
@@ -263,6 +283,39 @@ export function DashboardPage({ onNavigate }: DashboardPageProps): React.JSX.Ele
   const handleOpenVolume = React.useCallback((mount: string) => {
     void ipcClient.openStorageVolume(mount)
   }, [])
+
+  // Dispara a subida das barras exatamente quando a tela de introdução termina
+  React.useLayoutEffect(() => {
+    if (!introComplete || dashboardIntroPlayed) return
+    dashboardIntroPlayed = true
+
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (prefersReducedMotion) {
+      setBarsPhase('done')
+      return
+    }
+
+    setBarsPhase('rising')
+  }, [introComplete])
+
+  React.useEffect(() => {
+    if (barsPhase !== 'rising') return
+    const timer = setTimeout(() => setBarsPhase('holding'), BARS_RISE_TOTAL_MS)
+    return () => clearTimeout(timer)
+  }, [barsPhase])
+
+  // Só revela o estado calculado depois que o sistema realmente tem a leitura
+  React.useEffect(() => {
+    if (barsPhase !== 'holding' || isLoadingTelemetry || displayScore === null) return
+    const timer = setTimeout(() => setBarsPhase('settling'), BARS_HOLD_MS)
+    return () => clearTimeout(timer)
+  }, [barsPhase, isLoadingTelemetry, displayScore])
+
+  React.useEffect(() => {
+    if (barsPhase !== 'settling') return
+    const timer = setTimeout(() => setBarsPhase('done'), BARS_SETTLE_DURATION_MS)
+    return () => clearTimeout(timer)
+  }, [barsPhase])
 
   const specRows = [
     { id: 'cpu', label: 'Processador', value: specs?.cpuModel, icon: Cpu },
@@ -338,24 +391,58 @@ export function DashboardPage({ onNavigate }: DashboardPageProps): React.JSX.Ele
                 aria-label="Escala de índice operacional do sistema"
               >
                 {STEP_BARS.map((heightPct, idx) => {
-                  const isLit = !isLoadingTelemetry && idx < activeBarCount
+                  const isBootVisual =
+                    barsPhase === 'waiting' || barsPhase === 'rising' || barsPhase === 'holding'
+                  const showLoading = isBootVisual || isLoadingTelemetry
+                  const isLit = !showLoading && idx < activeBarCount
+                  const showBase = !showLoading && !isLit
                   const highHealth = (displayScore ?? 100) >= 75
 
                   return (
                     <div
                       key={idx}
                       style={{ height: `${heightPct}%` }}
-                      className={cn(
-                        'flex-1 rounded-[3px] transition-all duration-700 ease-out',
-                        isLoadingTelemetry
-                          ? 'gm-shimmer opacity-55'
-                          : isLit
-                            ? highHealth
-                              ? 'bg-gradient-to-t from-emerald-500/80 to-emerald-400 shadow-[0_0_10px_-3px_rgba(52,211,153,0.45)]'
-                              : 'bg-gradient-to-t from-cobalt-600/85 to-cobalt-400 shadow-[0_0_10px_-3px_rgba(59,130,246,0.45)]'
-                            : 'border-t border-white/[0.08] bg-white/[0.05]'
-                      )}
-                    />
+                      className="relative flex-1"
+                    >
+                      <div
+                        className={cn(
+                          'h-full w-full origin-bottom',
+                          barsPhase === 'rising' && 'gm-animate-bar-rise'
+                        )}
+                        style={
+                          barsPhase === 'rising'
+                            ? { animationDelay: `${idx * BARS_RISE_STAGGER_MS}ms` }
+                            : barsPhase === 'waiting'
+                              ? { transform: 'scale3d(1, 0.001, 1)' }
+                              : undefined
+                        }
+                      >
+                        {/* Base discreta para barras ainda não acesas */}
+                        <div
+                          className={cn(
+                            'absolute inset-0 rounded-[3px] border-t border-white/[0.08] bg-white/[0.05] transition-opacity duration-700 ease-out',
+                            showBase ? 'opacity-100' : 'opacity-0'
+                          )}
+                        />
+                        {/* Camada de carregamento (shimmer) */}
+                        <div
+                          className={cn(
+                            'gm-shimmer absolute inset-0 rounded-[3px] transition-opacity duration-700 ease-out',
+                            showLoading ? 'opacity-70' : 'opacity-0'
+                          )}
+                        />
+                        {/* Camada acesa com o índice calculado */}
+                        <div
+                          className={cn(
+                            'absolute inset-0 rounded-[3px] bg-gradient-to-t transition-opacity duration-700 ease-out',
+                            highHealth
+                              ? 'from-emerald-500/80 to-emerald-400 shadow-[0_0_10px_-3px_rgba(52,211,153,0.45)]'
+                              : 'from-cobalt-600/85 to-cobalt-400 shadow-[0_0_10px_-3px_rgba(59,130,246,0.45)]',
+                            isLit ? 'opacity-100' : 'opacity-0'
+                          )}
+                        />
+                      </div>
+                    </div>
                   )
                 })}
               </div>

@@ -20,6 +20,8 @@ export function AppShell({
   children
 }: AppShellProps): React.JSX.Element {
   const currentModule = getModuleById(activeModule)
+  const hasModuleHeader =
+    currentModule.label.trim().length > 0 || currentModule.subtitle.trim().length > 0
 
   React.useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent): void => {
@@ -46,7 +48,9 @@ export function AppShell({
           <ScrollArea className="h-full w-full">
             <div
               key={activeModule}
-              className="mx-auto w-full max-w-[1320px] pt-8 pb-8 animate-fade-in"
+              className={`mx-auto w-full max-w-[1320px] pb-8 animate-fade-in ${
+                hasModuleHeader ? 'pt-8' : 'pt-12'
+              }`}
             >
               <ModuleHeader module={currentModule} />
               <main className="px-8">{children}</main>
